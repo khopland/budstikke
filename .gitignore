@@ -4,6 +4,7 @@
 # JavaScript
 **/node_modules/
 **/dist/
+*.tsbuildinfo
 
 # Editors and operating systems
 .idea/
