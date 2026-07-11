@@ -5,12 +5,28 @@
   "type": "module",
   "license": "Apache-2.0",
   "author": "Kristoffer L. Hopland",
-  "repository": { "type": "git", "url": "git+https://github.com/khopland/sse-query-bridge.git", "directory": "js/packages/react" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khopland/sse-query-bridge.git",
+    "directory": "js/packages/react"
+  },
   "homepage": "https://github.com/khopland/sse-query-bridge#readme",
-  "bugs": { "url": "https://github.com/khopland/sse-query-bridge/issues" },
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist"],
+  "bugs": {
+    "url": "https://github.com/khopland/sse-query-bridge/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",

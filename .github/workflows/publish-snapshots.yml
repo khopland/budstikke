@@ -65,7 +65,7 @@ jobs:
         run: |
           BASE_VERSION="$(node -p "require('./packages/core/package.json').version.split('-')[0]")"
           VERSION="${BASE_VERSION}-dev.${GITHUB_RUN_NUMBER}.${GITHUB_SHA:0:7}"
-          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version
+          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Build, type-check, and test
         working-directory: js

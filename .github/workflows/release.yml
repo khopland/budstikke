@@ -90,7 +90,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${VERSION#v}"
-          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version
+          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Build, type-check, and test
         working-directory: js
