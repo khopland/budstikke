@@ -92,12 +92,12 @@ jobs:
           VERSION="${VERSION#v}"
           pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version
 
-      - name: Test and build
+      - name: Build, type-check, and test
         working-directory: js
         run: |
+          pnpm build
           pnpm typecheck
           pnpm test
-          pnpm build
 
       - name: Pack publishable packages
         working-directory: js
