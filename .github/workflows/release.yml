@@ -108,6 +108,6 @@ jobs:
       - name: Publish packages with OIDC
         shell: bash
         run: |
-          for package in npm-packages/*.tgz; do
+          for package in ./npm-packages/*.tgz; do
             npm publish "$package" --access public
           done

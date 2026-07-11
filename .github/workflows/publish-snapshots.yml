@@ -84,6 +84,6 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for package in npm-packages/*.tgz; do
+          for package in ./npm-packages/*.tgz; do
             npm publish "$package" --registry https://npm.pkg.github.com --tag dev
           done
