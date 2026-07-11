@@ -1,7 +1,7 @@
-package com.github.khopland.ssequerybridge.mvc;
+package io.github.khopland.ssequerybridge.mvc;
 
-import com.github.khopland.ssequerybridge.UpdateEvent;
-import com.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.UpdateEvent;
+import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;

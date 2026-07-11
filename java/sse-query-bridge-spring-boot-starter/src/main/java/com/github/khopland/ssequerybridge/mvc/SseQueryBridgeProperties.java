@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge.mvc;
+package io.github.khopland.ssequerybridge.mvc;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;

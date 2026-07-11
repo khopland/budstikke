@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge.redis;
+package io.github.khopland.ssequerybridge.redis;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

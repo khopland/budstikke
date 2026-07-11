@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge.example;
+package io.github.khopland.ssequerybridge.example;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;

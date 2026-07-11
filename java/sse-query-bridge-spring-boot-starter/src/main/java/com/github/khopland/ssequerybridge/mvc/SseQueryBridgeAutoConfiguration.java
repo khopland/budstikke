@@ -1,7 +1,7 @@
-package com.github.khopland.ssequerybridge.mvc;
+package io.github.khopland.ssequerybridge.mvc;
 
-import com.github.khopland.ssequerybridge.UpdateEventPublisher;
-import com.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.UpdateEventPublisher;
+import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;

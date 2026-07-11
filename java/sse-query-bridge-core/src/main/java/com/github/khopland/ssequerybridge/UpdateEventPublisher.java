@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge;
+package io.github.khopland.ssequerybridge;
 
 @FunctionalInterface
 public interface UpdateEventPublisher {

@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge;
+package io.github.khopland.ssequerybridge;
 
 import org.junit.jupiter.api.Test;
 import java.time.Instant;

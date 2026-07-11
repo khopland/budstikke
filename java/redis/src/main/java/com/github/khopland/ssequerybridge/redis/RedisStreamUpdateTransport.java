@@ -1,12 +1,12 @@
-package com.github.khopland.ssequerybridge.redis;
+package io.github.khopland.ssequerybridge.redis;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
-import com.github.khopland.ssequerybridge.QueryKey;
-import com.github.khopland.ssequerybridge.UpdateEvent;
-import com.github.khopland.ssequerybridge.UpdateEventPublisher;
-import com.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.QueryKey;
+import io.github.khopland.ssequerybridge.UpdateEvent;
+import io.github.khopland.ssequerybridge.UpdateEventPublisher;
+import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;

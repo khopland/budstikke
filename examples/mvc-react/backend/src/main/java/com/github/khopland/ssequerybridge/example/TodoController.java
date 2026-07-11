@@ -1,7 +1,7 @@
-package com.github.khopland.ssequerybridge.example;
+package io.github.khopland.ssequerybridge.example;
 
-import com.github.khopland.ssequerybridge.QueryKey;
-import com.github.khopland.ssequerybridge.mvc.UpdateNotifier;
+import io.github.khopland.ssequerybridge.QueryKey;
+import io.github.khopland.ssequerybridge.mvc.UpdateNotifier;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;

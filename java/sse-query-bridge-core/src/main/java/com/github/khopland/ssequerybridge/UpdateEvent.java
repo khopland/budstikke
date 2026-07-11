@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge;
+package io.github.khopland.ssequerybridge;
 
 import java.time.Instant;
 import java.util.List;

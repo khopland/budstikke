@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge.redis;
+package io.github.khopland.ssequerybridge.redis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -6,8 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.github.khopland.ssequerybridge.QueryKey;
-import com.github.khopland.ssequerybridge.UpdateEvent;
+import io.github.khopland.ssequerybridge.QueryKey;
+import io.github.khopland.ssequerybridge.UpdateEvent;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

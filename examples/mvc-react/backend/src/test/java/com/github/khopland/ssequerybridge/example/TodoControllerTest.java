@@ -1,10 +1,10 @@
-package com.github.khopland.ssequerybridge.example;
+package io.github.khopland.ssequerybridge.example;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 
-import com.github.khopland.ssequerybridge.QueryKey;
-import com.github.khopland.ssequerybridge.mvc.UpdateNotifier;
+import io.github.khopland.ssequerybridge.QueryKey;
+import io.github.khopland.ssequerybridge.mvc.UpdateNotifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;

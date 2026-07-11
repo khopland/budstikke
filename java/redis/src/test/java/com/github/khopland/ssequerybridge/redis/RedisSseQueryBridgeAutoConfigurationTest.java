@@ -1,11 +1,11 @@
-package com.github.khopland.ssequerybridge.redis;
+package io.github.khopland.ssequerybridge.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.github.khopland.ssequerybridge.UpdateEventPublisher;
-import com.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.UpdateEventPublisher;
+import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;

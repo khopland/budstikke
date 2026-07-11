@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge.mvc;
+package io.github.khopland.ssequerybridge.mvc;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;

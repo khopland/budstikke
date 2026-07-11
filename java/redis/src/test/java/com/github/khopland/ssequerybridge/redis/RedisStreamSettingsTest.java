@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge.redis;
+package io.github.khopland.ssequerybridge.redis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

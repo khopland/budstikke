@@ -1,7 +1,7 @@
-package com.github.khopland.ssequerybridge.mvc;
+package io.github.khopland.ssequerybridge.mvc;
 
-import com.github.khopland.ssequerybridge.QueryKey;
-import com.github.khopland.ssequerybridge.UpdateEvent;
+import io.github.khopland.ssequerybridge.QueryKey;
+import io.github.khopland.ssequerybridge.UpdateEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

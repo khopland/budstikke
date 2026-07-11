@@ -1,4 +1,4 @@
-package com.github.khopland.ssequerybridge.example;
+package io.github.khopland.ssequerybridge.example;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

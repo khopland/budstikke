@@ -1,6 +1,6 @@
-package com.github.khopland.ssequerybridge.mvc;
+package io.github.khopland.ssequerybridge.mvc;
 
-import com.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
@@ -64,7 +64,7 @@ public final class SseUpdateController {
 
     /** Keeps the transport JSON stable without coupling the core model to Jackson. */
     private record WireEvent(String id, String topic, List<List<Object>> queryKeys, Instant occurredAt) {
-        private static WireEvent from(com.github.khopland.ssequerybridge.UpdateEvent event) {
+        private static WireEvent from(io.github.khopland.ssequerybridge.UpdateEvent event) {
             return new WireEvent(event.id(), event.topic(),
                 event.queryKeys().stream().map(key -> key.segments()).toList(), event.occurredAt());
         }

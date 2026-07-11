@@ -1,7 +1,7 @@
-package com.github.khopland.ssequerybridge.redis;
+package io.github.khopland.ssequerybridge.redis;
 
-import com.github.khopland.ssequerybridge.UpdateEventPublisher;
-import com.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.UpdateEventPublisher;
+import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -12,7 +12,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 /** Activates the multi-instance transport only when Redis is explicitly selected. */
-@AutoConfiguration(beforeName = "com.github.khopland.ssequerybridge.mvc.SseQueryBridgeAutoConfiguration")
+@AutoConfiguration(beforeName = "io.github.khopland.ssequerybridge.mvc.SseQueryBridgeAutoConfiguration")
 @ConditionalOnClass(StringRedisTemplate.class)
 @ConditionalOnProperty(prefix = "sse-query-bridge", name = "enabled", matchIfMissing = true)
 @ConditionalOnProperty(prefix = "sse-query-bridge", name = "provider", havingValue = "redis")
