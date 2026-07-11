@@ -42,6 +42,7 @@ export class SseQueryBridgeClient {
   readonly #listeners = new Set<BridgeEventListener>();
   #source?: EventSourceLike;
   #globalReferences = 0;
+  #registrationGeneration = 0;
 
   constructor(options: BridgeClientOptions = {}) {
     this.#options = {
@@ -57,6 +58,7 @@ export class SseQueryBridgeClient {
   }
 
   registerTopics(topics: Iterable<string>): TopicRegistration {
+    const generation = this.#registrationGeneration;
     const registered = [...new Set(topics)].map(validateTopic);
     for (const topic of registered) {
       this.#topicReferences.set(topic, (this.#topicReferences.get(topic) ?? 0) + 1);
@@ -68,6 +70,7 @@ export class SseQueryBridgeClient {
       dispose: () => {
         if (!active) return;
         active = false;
+        if (generation !== this.#registrationGeneration) return;
         for (const topic of registered) {
           const references = this.#topicReferences.get(topic);
           if (references === 1) this.#topicReferences.delete(topic);
@@ -80,6 +83,7 @@ export class SseQueryBridgeClient {
 
   /** Registers an unfiltered/global stream connection. Reference counted like topics. */
   registerAll(): TopicRegistration {
+    const generation = this.#registrationGeneration;
     this.#globalReferences += 1;
     this.#reconnect();
     let active = true;
@@ -87,6 +91,7 @@ export class SseQueryBridgeClient {
       dispose: () => {
         if (!active) return;
         active = false;
+        if (generation !== this.#registrationGeneration) return;
         this.#globalReferences -= 1;
         this.#reconnect();
       },
@@ -103,6 +108,7 @@ export class SseQueryBridgeClient {
     this.#source = undefined;
     this.#topicReferences.clear();
     this.#globalReferences = 0;
+    this.#registrationGeneration += 1;
   }
 
   #reconnect(): void {

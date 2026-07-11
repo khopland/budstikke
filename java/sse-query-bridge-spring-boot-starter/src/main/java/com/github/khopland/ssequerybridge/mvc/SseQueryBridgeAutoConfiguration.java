@@ -18,8 +18,20 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class SseQueryBridgeAutoConfiguration {
     @Bean
     @ConditionalOnProperty(prefix = "sse-query-bridge", name = "provider", havingValue = "memory", matchIfMissing = true)
-    @ConditionalOnMissingBean({UpdateEventPublisher.class, UpdateEventSubscriber.class})
+    @ConditionalOnMissingBean(InMemoryUpdateBroker.class)
     InMemoryUpdateBroker inMemoryUpdateBroker() { return new InMemoryUpdateBroker(); }
+
+    @Bean
+    @ConditionalOnMissingBean(UpdateEventPublisher.class)
+    UpdateEventPublisher inMemoryUpdateEventPublisher(InMemoryUpdateBroker broker) {
+        return broker::publish;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(UpdateEventSubscriber.class)
+    UpdateEventSubscriber inMemoryUpdateEventSubscriber(InMemoryUpdateBroker broker) {
+        return broker::subscribe;
+    }
 
     @Bean @ConditionalOnMissingBean
     Clock sseQueryBridgeClock() { return Clock.systemUTC(); }

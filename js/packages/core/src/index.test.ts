@@ -61,6 +61,20 @@ describe("SseQueryBridgeClient", () => {
     topic.dispose();
   });
 
+  it("does not reconnect when a global registration is disposed after close", () => {
+    const sources: FakeSource[] = [];
+    const client = new SseQueryBridgeClient({ eventSourceFactory: () => {
+      const source = new FakeSource(); sources.push(source); return source;
+    }});
+    const registration = client.registerAll();
+
+    client.close();
+    registration.dispose();
+
+    expect(sources).toHaveLength(1);
+    expect(sources[0]?.close).toHaveBeenCalledOnce();
+  });
+
   it("supports a configurable named SSE event", () => {
     let source!: FakeSource;
     const client = new SseQueryBridgeClient({
