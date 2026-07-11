@@ -11,6 +11,7 @@
     <module>sse-query-bridge-core</module>
     <module>sse-query-bridge-spring-boot-starter</module>
     <module>redis</module>
+    <module>../examples/mvc-react/backend</module>
   </modules>
 
   <properties>

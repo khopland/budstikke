@@ -26,7 +26,7 @@ public final class SseUpdateController {
     }
 
     @GetMapping(path = "${sse-query-bridge.endpoint:/sse-query-bridge/events}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter events(@RequestParam(defaultValue = "") String topics) {
+    public SseEmitter events(@RequestParam(name = "topics", defaultValue = "") String topics) {
         var emitter = new SseEmitter(properties.getConnectionTimeout().toMillis());
         var subscription = subscriber.subscribe(parseTopics(topics, properties.getMaxTopicsPerConnection()), event -> {
             try {

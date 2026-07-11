@@ -14,6 +14,7 @@ exact topic subscriptions, and can fan updates across multiple server instances 
 - `js/packages/core` — same-origin EventSource client
 - `js/packages/tanstack-query` — TanStack Query invalidation adapter
 - `js/packages/react` — React topic-registration hook
+- `examples/mvc-react` — runnable Spring MVC + React two-tab showcase
 
 ## Current baseline
 
@@ -39,6 +40,7 @@ corepack pnpm typecheck
 corepack pnpm test
 ```
 
-See [the frontend README](js/README.md) for the current TypeScript API. More complete usage examples,
-Redis auto-configuration documentation, release metadata, and the license file are part of the next
-implementation slice.
+See [the frontend README](js/README.md) for the current TypeScript API. Redis deployment guidance,
+release metadata, and the license file are part of the next implementation slice.
+
+The [MVC + React showcase](examples/mvc-react/README.md) demonstrates the full update flow locally.
