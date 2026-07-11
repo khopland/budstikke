@@ -23,12 +23,13 @@ Terminal two:
 ```bash
 cd js
 corepack pnpm install
+corepack pnpm -r build
 corepack pnpm --filter sse-query-bridge-example-frontend dev
 ```
 
-The Vite development configuration reads the three bridge packages directly from their TypeScript
-sources, so a separate frontend package build is not required. Production builds still validate the
-published `dist` entry points with `corepack pnpm build` from `js/`.
+The recursive build creates and validates the published `dist` entry points for all three bridge
+packages before Vite starts. The Vite development configuration also aliases those packages to their
+TypeScript sources, enabling hot reload while working on the library and example together.
 
 Open <http://localhost:5173> in two tabs and add or toggle a todo.
 
