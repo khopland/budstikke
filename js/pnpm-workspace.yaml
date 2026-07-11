@@ -2,6 +2,9 @@ packages:
   - packages/*
   - ../examples/mvc-react/frontend
 
+allowBuilds:
+  esbuild: true
+
 catalog:
   '@tanstack/query-core': ^5.81.5
   react: ^19.1.0
