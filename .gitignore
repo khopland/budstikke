@@ -1,0 +1,17 @@
+# Java
+**/target/
+
+# JavaScript
+**/node_modules/
+**/dist/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Local environment
+.env
+.env.*
+!.env.example
