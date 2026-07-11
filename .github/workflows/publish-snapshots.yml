@@ -1,0 +1,89 @@
+name: Publish snapshots
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: snapshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  maven:
+    name: Publish Maven snapshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Java and GitHub Packages credentials
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Test and publish snapshots
+        working-directory: java
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mvn --batch-mode --no-transfer-progress clean deploy
+
+  npm:
+    name: Publish npm development packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+
+      - name: Set up Node.js and GitHub Packages credentials
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@khopland'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        working-directory: js
+        run: pnpm install --frozen-lockfile
+
+      - name: Set development package versions
+        working-directory: js
+        shell: bash
+        run: |
+          BASE_VERSION="$(node -p "require('./packages/core/package.json').version.split('-')[0]")"
+          VERSION="${BASE_VERSION}-dev.${GITHUB_RUN_NUMBER}.${GITHUB_SHA:0:7}"
+          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version
+
+      - name: Test and build
+        working-directory: js
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm build
+
+      - name: Pack publishable packages
+        working-directory: js
+        run: >-
+          pnpm --filter './packages/**' -r pack
+          --pack-destination "$GITHUB_WORKSPACE/npm-packages"
+
+      - name: Publish packages to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for package in npm-packages/*.tgz; do
+            npm publish "$package" --registry https://npm.pkg.github.com --tag dev
+          done

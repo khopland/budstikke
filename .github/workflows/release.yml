@@ -1,0 +1,113 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  maven-central:
+    name: Publish Java artifacts to Maven Central
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Derive release version
+        id: version
+        shell: bash
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java and Central credentials
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+
+      - name: Set Maven release version
+        working-directory: java
+        run: >-
+          mvn --batch-mode --no-transfer-progress
+          org.codehaus.mojo:versions-maven-plugin:2.18.0:set
+          -DnewVersion=${{ steps.version.outputs.value }}
+          -DgenerateBackupPoms=false
+
+      - name: Test and publish to Maven Central
+        working-directory: java
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: >-
+          mvn --batch-mode --no-transfer-progress
+          -Pcentral-release clean deploy
+
+  npm:
+    name: Publish JavaScript packages to npm
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Update npm for trusted publishing
+        run: npm install --global npm@latest
+
+      - name: Install dependencies
+        working-directory: js
+        run: pnpm install --frozen-lockfile
+
+      - name: Set package versions
+        working-directory: js
+        env:
+          VERSION: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          VERSION="${VERSION#v}"
+          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version
+
+      - name: Test and build
+        working-directory: js
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm build
+
+      - name: Pack publishable packages
+        working-directory: js
+        run: >-
+          pnpm --filter './packages/**' -r pack
+          --pack-destination "$GITHUB_WORKSPACE/npm-packages"
+
+      - name: Publish packages with OIDC
+        shell: bash
+        run: |
+          for package in npm-packages/*.tgz; do
+            npm publish "$package" --access public
+          done
