@@ -1,14 +1,21 @@
 {
   "name": "@khopland/sse-query-bridge",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "SSE client for invalidating frontend queries from backend update events.",
   "type": "module",
   "license": "Apache-2.0",
+  "author": "Kristoffer L. Hopland",
+  "repository": { "type": "git", "url": "git+https://github.com/khopland/sse-query-bridge.git", "directory": "js/packages/core" },
+  "homepage": "https://github.com/khopland/sse-query-bridge#readme",
+  "bugs": { "url": "https://github.com/khopland/sse-query-bridge/issues" },
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
   "files": ["dist"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm build"
   },
   "devDependencies": { "typescript": "catalog:", "vitest": "catalog:" }
 }

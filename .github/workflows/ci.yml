@@ -31,7 +31,7 @@ jobs:
           cache-dependency-path: '**/pom.xml'
 
       - name: Test Java projects
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress verify -P with-examples
 
   typescript:
     name: TypeScript tests
