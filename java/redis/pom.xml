@@ -12,6 +12,7 @@
 
   <artifactId>sse-query-bridge-redis</artifactId>
   <name>SSE Query Bridge Redis</name>
+  <description>Redis Streams transport for multi-instance SSE Query Bridge deployments.</description>
 
   <dependencies>
     <dependency>

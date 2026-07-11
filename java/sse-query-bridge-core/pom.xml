@@ -7,6 +7,8 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
   <artifactId>sse-query-bridge-core</artifactId>
+  <name>SSE Query Bridge Core</name>
+  <description>Transport-neutral event contracts for SSE Query Bridge.</description>
   <dependencies>
     <dependency>
       <groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope>
