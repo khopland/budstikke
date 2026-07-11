@@ -26,6 +26,10 @@ corepack pnpm install
 corepack pnpm --filter sse-query-bridge-example-frontend dev
 ```
 
+The Vite development configuration reads the three bridge packages directly from their TypeScript
+sources, so a separate frontend package build is not required. Production builds still validate the
+published `dist` entry points with `corepack pnpm build` from `js/`.
+
 Open <http://localhost:5173> in two tabs and add or toggle a todo.
 
 Vite proxies `/api` and `/sse-query-bridge` to Spring Boot, so the browser uses a same-origin
