@@ -1,0 +1,23 @@
+{
+  "name": "@khopland/sse-query-bridge-tanstack",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@khopland/sse-query-bridge": "workspace:*",
+    "@tanstack/query-core": "catalog:"
+  },
+  "devDependencies": {
+    "@khopland/sse-query-bridge": "workspace:*",
+    "@tanstack/query-core": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
