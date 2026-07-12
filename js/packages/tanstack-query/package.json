@@ -1,6 +1,6 @@
 {
   "name": "@khopland/sse-query-bridge-tanstack",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TanStack Query invalidation adapter for SSE Query Bridge.",
   "type": "module",
   "sideEffects": false,
