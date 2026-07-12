@@ -2,8 +2,7 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -14,20 +13,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: Verify release candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: pnpm
+          cache-dependency-path: js/pnpm-lock.yaml
+      - run: corepack enable
+      - name: Require matching project and tag versions
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          VERSION="${VERSION#v}"
+          test "$(./mvnw -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)" = "$VERSION"
+          test "$(node -p "require('./js/packages/core/package.json').version")" = "$VERSION"
+          test "$(node -p "require('./js/packages/tanstack-query/package.json').version")" = "$VERSION"
+      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release verify -Dgpg.skip=true
+      - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test && pnpm check:packages
+        working-directory: js
+      - run: pnpm --filter './packages/**' -r pack --pack-destination "$GITHUB_WORKSPACE/npm-packages"
+        working-directory: js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-release-${{ github.ref_name }}
+          path: npm-packages/*.tgz
+          if-no-files-found: error
+
   maven-central:
-    name: Publish Java artifacts to Maven Central
+    name: Publish signed Maven Central artifacts
+    needs: verify
     runs-on: ubuntu-latest
     environment: release
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Derive release version
-        id: version
-        shell: bash
-        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Java and Central credentials
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
@@ -38,76 +67,32 @@ jobs:
           server-password: CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
-
-      - name: Set Maven release version
-        working-directory: java
-        run: >-
-          mvn --batch-mode --no-transfer-progress
-          org.codehaus.mojo:versions-maven-plugin:2.18.0:set
-          -DnewVersion=${{ steps.version.outputs.value }}
-          -DgenerateBackupPoms=false
-
-      - name: Test and publish to Maven Central
-        working-directory: java
+      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pcentral-release clean deploy
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: >-
-          mvn --batch-mode --no-transfer-progress
-          -Pcentral-release clean deploy
 
   npm:
-    name: Publish JavaScript packages to npm
+    name: Publish verified npm tarballs with OIDC
+    needs: verify
     runs-on: ubuntu-latest
     environment: release
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          version: 10.13.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
+          node-version: '22.18.0'
           registry-url: https://registry.npmjs.org
-          package-manager-cache: false
+      - run: npm install --global npm@latest
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-release-${{ github.ref_name }}
+          path: npm-packages
+      - run: for package in ./npm-packages/*.tgz; do npm publish "$package" --access public; done
 
-      - name: Update npm for trusted publishing
-        run: npm install --global npm@latest
-
-      - name: Install dependencies
-        working-directory: js
-        run: pnpm install --frozen-lockfile
-
-      - name: Set package versions
-        working-directory: js
-        env:
-          VERSION: ${{ github.ref_name }}
-        shell: bash
-        run: |
-          VERSION="${VERSION#v}"
-          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version --allow-same-version
-
-      - name: Build, type-check, and test
-        working-directory: js
-        run: |
-          pnpm build
-          pnpm typecheck
-          pnpm test
-
-      - name: Pack publishable packages
-        working-directory: js
-        run: >-
-          pnpm --filter './packages/**' -r pack
-          --pack-destination "$GITHUB_WORKSPACE/npm-packages"
-
-      - name: Publish packages with OIDC
-        shell: bash
-        run: |
-          for package in ./npm-packages/*.tgz; do
-            npm publish "$package" --access public
-          done
+  complete:
+    name: Release complete
+    needs: [maven-central, npm]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Both Maven Central and npm publication completed for ${{ github.ref_name }}"

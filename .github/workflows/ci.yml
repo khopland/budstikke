@@ -13,56 +13,34 @@ concurrency:
 
 jobs:
   java:
-    name: Java tests
+    name: Java verify (including Testcontainers)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: java
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: '**/pom.xml'
-
-      - name: Test Java projects
-        run: mvn --batch-mode --no-transfer-progress verify -P with-examples
+      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples
 
   typescript:
-    name: TypeScript tests
+    name: TypeScript and publishable packages
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: js
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          version: 11.11.0
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+          node-version: '22.18.0'
           cache: pnpm
           cache-dependency-path: js/pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm build
-
-      - name: Type-check
-        run: pnpm typecheck
-
-      - name: Test
-        run: pnpm test
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm check:packages
