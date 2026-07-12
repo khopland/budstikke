@@ -1,4 +1,4 @@
-# v0.1.0 release gate
+# v0.2.0 release gate
 
 Checked 2026-07-12 on macOS, Java 25 (compiling for Java 21), Node 22.23.1, and pnpm 11.11.0.
 
@@ -52,6 +52,8 @@ Run the consumer's build and tests, then start it and verify an authenticated SS
 
 ## Release-candidate evidence
 
+This candidate was produced before selecting the final public version. It validates the artifact contents and consumer contract; `v0.2.0` is required because npm already contains the `0.1.x` line.
+
 - Workflow: [Release candidate dry run #29212197020](https://github.com/khopland/sse-query-bridge/actions/runs/29212197020)
 - Commit: `72ff46855b1e1019f5459c90c23ebc768dc8be1f`
 - Artifact: `release-candidate-72ff46855b1e1019f5459c90c23ebc768dc8be1f`
@@ -63,4 +65,4 @@ Run the consumer's build and tests, then start it and verify an authenticated SS
 
 - Close or explicitly de-scope every open P0/P1 milestone issue. Issue state, not locally present code, is the release record.
 - Exercise the chosen production ingress at the intended connection count and confirm immediate `ready`, unbuffered heartbeats, p95 delivery below one second, memory within its budget, and complete connection cleanup after churn.
-- Change Maven from `0.1.0-SNAPSHOT` to `0.1.0` before creating a public `v0.1.0` tag; the release workflow intentionally rejects mismatched versions.
+- Set both Maven and npm packages to `0.2.0` before creating the public `v0.2.0` tag; the release workflow intentionally rejects mismatched versions.
