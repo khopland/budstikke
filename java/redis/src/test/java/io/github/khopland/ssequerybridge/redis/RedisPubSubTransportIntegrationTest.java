@@ -43,6 +43,7 @@ class RedisPubSubTransportIntegrationTest {
 
     @Test
     void keepsLocalDeliveryDuringOutageAndRecoversCrossInstanceDelivery() throws Exception {
+        boolean paused = false;
         try (Fixture first = fixture(); Fixture second = fixture()) {
             LinkedBlockingQueue<InvalidationEvent> local = new LinkedBlockingQueue<>();
             LinkedBlockingQueue<InvalidationEvent> remote = new LinkedBlockingQueue<>();
@@ -51,7 +52,8 @@ class RedisPubSubTransportIntegrationTest {
             awaitUp(first.transport);
             awaitUp(second.transport);
 
-            REDIS.getDockerClient().stopContainerCmd(REDIS.getContainerId()).withTimeout(1).exec();
+            REDIS.getDockerClient().pauseContainerCmd(REDIS.getContainerId()).exec();
+            paused = true;
             InvalidationEvent duringOutage = event("during-outage");
             first.transport.publish(duringOutage);
 
@@ -59,10 +61,11 @@ class RedisPubSubTransportIntegrationTest {
             assertThat(remote.poll(200, TimeUnit.MILLISECONDS)).isNull();
             awaitState(first.transport, RedisPubSubTransport.State.DEGRADED);
 
-            REDIS.getDockerClient().startContainerCmd(REDIS.getContainerId()).exec();
+            REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
+            paused = false;
             awaitRemoteDelivery(first.transport, remote);
         } finally {
-            if (!REDIS.isRunning()) REDIS.getDockerClient().startContainerCmd(REDIS.getContainerId()).exec();
+            if (paused) REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
         }
     }
 
