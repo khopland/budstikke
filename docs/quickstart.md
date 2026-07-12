@@ -1,0 +1,69 @@
+# Quickstart
+
+> The v0.1 API is experimental and not yet released. These steps validate a checkout and run the
+> example against workspace sources.
+
+## Validate a fresh checkout
+
+Requirements: Java 21, Maven, Node.js, and Corepack.
+
+```bash
+git clone https://github.com/khopland/sse-query-bridge.git
+cd sse-query-bridge/java
+mvn test
+cd ../js
+corepack pnpm install --frozen-lockfile
+corepack pnpm build
+corepack pnpm typecheck
+corepack pnpm test
+```
+
+## Run the two-tab example
+
+Build and start the backend in terminal one:
+
+```bash
+cd java
+mvn install -DskipTests
+cd ../examples/mvc-react/backend
+mvn spring-boot:run
+```
+
+Start the frontend in terminal two:
+
+```bash
+cd js
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter sse-query-bridge-example-frontend dev
+```
+
+Open <http://localhost:5173> in two tabs. Adding or toggling a todo in one tab refetches the
+`["todos"]` query in both.
+
+## v0.1 integration shape
+
+The Spring application will publish an exact topic after its source-of-truth transaction commits:
+
+```java
+updateNotifier.invalidate("tenant:acme/orders");
+```
+
+The browser client will register only topics needed by the current UI. The TanStack adapter, not
+the backend, maps each topic to a query key:
+
+```ts
+const client = new SseQueryBridgeClient()
+const bridge = createTanStackBridge(client, queryClient)
+const registration = bridge.register({ topic: "tenant:acme/orders", queryKey: ["orders"] })
+
+// On unmount:
+registration.dispose()
+```
+
+Use same-origin cookies for authentication and authorize every requested topic on the server. On
+each initial connection or reconnect, the server sends `ready`; the client must then mark all
+active mappings stale or refetch them. See the [protocol](protocol-v1.md), [security](../SECURITY.md),
+and [operations](operations.md) guides before deployment.
+
+Do not treat an invalidation as a change record. Events can be lost or duplicated and are never
+replayed; normal HTTP queries supply current data.
