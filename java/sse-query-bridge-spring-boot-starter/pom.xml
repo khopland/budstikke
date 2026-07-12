@@ -2,7 +2,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>io.github.khopland.sse-query-bridge</groupId>
+    <groupId>io.github.khopland.ssequerybridge</groupId>
     <artifactId>sse-query-bridge</artifactId>
     <version>0.1.0-SNAPSHOT</version>
   </parent>
@@ -21,6 +21,9 @@
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId><artifactId>spring-boot-configuration-processor</artifactId><optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId><artifactId>micrometer-core</artifactId><optional>true</optional>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope>

@@ -1,8 +1,10 @@
 package io.github.khopland.ssequerybridge.mvc;
 
-import io.github.khopland.ssequerybridge.UpdateEventPublisher;
-import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.InvalidationPublisher;
+import io.github.khopland.ssequerybridge.InvalidationSubscriber;
 import java.time.Clock;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -21,28 +23,21 @@ public class SseQueryBridgeAutoConfiguration {
     @ConditionalOnMissingBean(InMemoryUpdateBroker.class)
     InMemoryUpdateBroker inMemoryUpdateBroker() { return new InMemoryUpdateBroker(); }
 
-    @Bean
-    @ConditionalOnMissingBean(UpdateEventPublisher.class)
-    UpdateEventPublisher inMemoryUpdateEventPublisher(InMemoryUpdateBroker broker) {
-        return broker::publish;
-    }
-
-    @Bean
-    @ConditionalOnMissingBean(UpdateEventSubscriber.class)
-    UpdateEventSubscriber inMemoryUpdateEventSubscriber(InMemoryUpdateBroker broker) {
-        return broker::subscribe;
-    }
-
+    @Bean @ConditionalOnMissingBean
+    InvalidationPublisher inMemoryInvalidationPublisher(InMemoryUpdateBroker broker) { return broker::publish; }
+    @Bean @ConditionalOnMissingBean
+    InvalidationSubscriber inMemoryInvalidationSubscriber(InMemoryUpdateBroker broker) { return broker::subscribe; }
     @Bean @ConditionalOnMissingBean
     Clock sseQueryBridgeClock() { return Clock.systemUTC(); }
-
     @Bean @ConditionalOnMissingBean
-    UpdateNotifier updateNotifier(UpdateEventPublisher publisher, Clock clock) {
-        return new UpdateNotifier(publisher, clock);
-    }
-
+    BridgeMetrics bridgeMetrics(ObjectProvider<MeterRegistry> registry) { return new BridgeMetrics(registry.getIfAvailable()); }
     @Bean @ConditionalOnMissingBean
-    SseUpdateController sseUpdateController(UpdateEventSubscriber subscriber, SseQueryBridgeProperties properties) {
-        return new SseUpdateController(subscriber, properties);
+    UpdateNotifier updateNotifier(InvalidationPublisher publisher, Clock clock, BridgeMetrics metrics) { return new UpdateNotifier(publisher, clock, metrics); }
+    @Bean @ConditionalOnMissingBean
+    TopicAccessPolicy topicAccessPolicy() { return (principal, topics) -> true; }
+    @Bean @ConditionalOnMissingBean
+    SseUpdateController sseUpdateController(InvalidationSubscriber subscriber, SseQueryBridgeProperties properties,
+                                            TopicAccessPolicy topicAccessPolicy, BridgeMetrics metrics) {
+        return new SseUpdateController(subscriber, properties, topicAccessPolicy, metrics);
     }
 }

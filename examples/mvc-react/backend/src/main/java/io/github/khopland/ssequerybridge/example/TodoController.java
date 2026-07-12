@@ -1,6 +1,5 @@
 package io.github.khopland.ssequerybridge.example;
 
-import io.github.khopland.ssequerybridge.QueryKey;
 import io.github.khopland.ssequerybridge.mvc.UpdateNotifier;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -41,7 +40,7 @@ public class TodoController {
         }
         var todo = new Todo(ids.incrementAndGet(), request.title().trim(), false);
         todos.add(todo);
-        updates.invalidate("todos", QueryKey.of("todos"));
+        updates.invalidate("todos");
         return todo;
     }
 
@@ -52,7 +51,7 @@ public class TodoController {
             if (current.id() == id) {
                 var updated = new Todo(current.id(), current.title(), !current.completed());
                 todos.set(index, updated);
-                updates.invalidate("todos", QueryKey.of("todos"));
+                updates.invalidate("todos");
                 return updated;
             }
         }

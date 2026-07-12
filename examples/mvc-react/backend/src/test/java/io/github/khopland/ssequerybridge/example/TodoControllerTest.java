@@ -3,7 +3,6 @@ package io.github.khopland.ssequerybridge.example;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 
-import io.github.khopland.ssequerybridge.QueryKey;
 import io.github.khopland.ssequerybridge.mvc.UpdateNotifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +20,6 @@ class TodoControllerTest {
         var updated = controller.toggle(1);
 
         assertThat(updated.completed()).isTrue();
-        verify(updates).invalidate("todos", QueryKey.of("todos"));
+        verify(updates).invalidate("todos");
     }
 }

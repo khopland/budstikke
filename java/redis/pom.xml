@@ -5,14 +5,14 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.github.khopland.sse-query-bridge</groupId>
+    <groupId>io.github.khopland.ssequerybridge</groupId>
     <artifactId>sse-query-bridge</artifactId>
     <version>0.1.0-SNAPSHOT</version>
   </parent>
 
   <artifactId>sse-query-bridge-redis</artifactId>
   <name>SSE Query Bridge Redis</name>
-  <description>Redis Streams transport for multi-instance SSE Query Bridge deployments.</description>
+  <description>Redis Pub/Sub transport for multi-instance SSE Query Bridge deployments.</description>
 
   <dependencies>
     <dependency>
@@ -32,6 +32,9 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-configuration-processor</artifactId>
       <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId><artifactId>micrometer-core</artifactId><optional>true</optional>
     </dependency>
     <dependency>
       <groupId>tools.jackson.core</groupId>
@@ -60,6 +63,23 @@
     <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.lettuce</groupId>
+      <artifactId>lettuce-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers</artifactId>
+      <version>2.0.2</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <version>2.0.2</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

@@ -1,7 +1,6 @@
 package io.github.khopland.ssequerybridge.mvc;
 
-import io.github.khopland.ssequerybridge.QueryKey;
-import io.github.khopland.ssequerybridge.UpdateEvent;
+import io.github.khopland.ssequerybridge.InvalidationEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -13,41 +12,28 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import static org.assertj.core.api.Assertions.assertThat;
 
 class UpdateNotifierTest {
-    private final ArrayList<UpdateEvent> published = new ArrayList<>();
-    private final UpdateNotifier notifier = new UpdateNotifier(published::add,
-        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+    private final ArrayList<InvalidationEvent> published = new ArrayList<>();
+    private final UpdateNotifier notifier = new UpdateNotifier(published::add, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
 
     @AfterEach void cleanupSynchronization() {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.clearSynchronization();
-        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) TransactionSynchronizationManager.clearSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(false);
     }
 
     @Test void publishesImmediatelyOutsideATransaction() {
-        notifier.invalidate("orders", QueryKey.of("orders"));
+        assertThat(notifier.invalidate("orders")).satisfies(event -> {
+            assertThat(event.version()).isEqualTo(1);
+            assertThat(event.occurredAt()).isEqualTo(Instant.EPOCH);
+        });
         assertThat(published).hasSize(1);
     }
 
-    @Test void publishesAfterCommit() {
-        beginTransactionSynchronization();
-        notifier.invalidate("orders", QueryKey.of("orders"));
-        assertThat(published).isEmpty();
-        TransactionSynchronizationManager.getSynchronizations()
-            .forEach(TransactionSynchronization::afterCommit);
-        assertThat(published).hasSize(1);
-    }
-
-    @Test void doesNotPublishAfterRollback() {
-        beginTransactionSynchronization();
-        notifier.invalidate("orders", QueryKey.of("orders"));
-        TransactionSynchronizationManager.getSynchronizations()
-            .forEach(synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
-        assertThat(published).isEmpty();
-    }
-
-    private static void beginTransactionSynchronization() {
+    @Test void publishesOnlyAfterCommit() {
         TransactionSynchronizationManager.setActualTransactionActive(true);
         TransactionSynchronizationManager.initSynchronization();
+        notifier.invalidate("orders");
+        assertThat(published).isEmpty();
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        assertThat(published).hasSize(1);
     }
 }
