@@ -1,7 +1,7 @@
 package io.github.khopland.ssequerybridge.redis;
 
-import io.github.khopland.ssequerybridge.UpdateEventPublisher;
-import io.github.khopland.ssequerybridge.UpdateEventSubscriber;
+import io.github.khopland.ssequerybridge.InvalidationPublisher;
+import io.github.khopland.ssequerybridge.InvalidationSubscriber;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -10,6 +10,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 
 /** Activates the multi-instance transport only when Redis is explicitly selected. */
 @AutoConfiguration(beforeName = "io.github.khopland.ssequerybridge.mvc.SseQueryBridgeAutoConfiguration")
@@ -20,11 +22,12 @@ import tools.jackson.databind.ObjectMapper;
 public class RedisSseQueryBridgeAutoConfiguration {
 
     @Bean(destroyMethod = "close")
-    @ConditionalOnMissingBean({UpdateEventPublisher.class, UpdateEventSubscriber.class})
-    RedisStreamUpdateTransport redisStreamUpdateTransport(
+    @ConditionalOnMissingBean({InvalidationPublisher.class, InvalidationSubscriber.class})
+    RedisPubSubTransport redisPubSubTransport(
             StringRedisTemplate redis,
             ObjectMapper objectMapper,
-            RedisSseQueryBridgeProperties properties) {
-        return new RedisStreamUpdateTransport(redis, objectMapper, properties.toSettings());
+            RedisSseQueryBridgeProperties properties,
+            ObjectProvider<MeterRegistry> registry) {
+        return new RedisPubSubTransport(redis, objectMapper, properties.validatedChannel(), new RedisBridgeMetrics(registry.getIfAvailable()));
     }
 }

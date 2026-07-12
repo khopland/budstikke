@@ -1,0 +1,74 @@
+{
+  "valid": [
+    {
+      "name": "ready",
+      "event": "ready",
+      "data": { "version": 1 }
+    },
+    {
+      "name": "invalidation",
+      "event": "invalidate",
+      "lastEventId": "1740000000000-1",
+      "data": {
+        "version": 1,
+        "id": "1740000000000-1",
+        "topic": "tenant:acme/orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing-version",
+      "event": "invalidate",
+      "data": {
+        "id": "event-1",
+        "topic": "orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "invalid-topic",
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": "customer email@example.com",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "mismatched-sse-id",
+      "event": "invalidate",
+      "lastEventId": "event-2",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": "orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "invalid-timestamp",
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": "orders",
+        "occurredAt": "yesterday"
+      }
+    }
+  ],
+  "unsupported": [
+    {
+      "name": "future-version",
+      "event": "invalidate",
+      "data": {
+        "version": 2,
+        "id": "event-1",
+        "topic": "orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    }
+  ]
+}
