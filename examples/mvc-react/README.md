@@ -2,10 +2,10 @@
 
 This example demonstrates the complete in-memory development path:
 
-1. A Spring MVC mutation calls `UpdateNotifier.invalidate("todos", QueryKey.of("todos"))`.
+1. A Spring MVC mutation calls `UpdateNotifier.invalidate("todos")` after changing the source data.
 2. The starter publishes a named `invalidate` SSE event on the exact `todos` topic.
-3. The React page registers that topic while mounted.
-4. The TanStack adapter invalidates `["todos"]`, causing both open tabs to refetch.
+3. The React page registers `{ topic: "todos", queryKey: ["todos"] }` while mounted.
+4. The TanStack adapter invalidates that exact query, causing both open tabs to refetch.
 
 ## Run it
 
@@ -22,14 +22,12 @@ Terminal two:
 
 ```bash
 cd js
-corepack pnpm install
-corepack pnpm -r build
+corepack pnpm install --frozen-lockfile
 corepack pnpm --filter sse-query-bridge-example-frontend dev
 ```
 
-The recursive build creates and validates the published `dist` entry points for all three bridge
-packages before Vite starts. The Vite development configuration also aliases those packages to their
-TypeScript sources, enabling hot reload while working on the library and example together.
+The Vite development configuration aliases the two bridge packages to their TypeScript sources, so
+the example works from a clean checkout without publishing or building package artifacts first.
 
 Open <http://localhost:5173> in two tabs and add or toggle a todo.
 

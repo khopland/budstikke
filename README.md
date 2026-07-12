@@ -1,31 +1,37 @@
 # SSE Query Bridge
 
-SSE Query Bridge is an early, private implementation of an open-source Spring Boot starter for
-invalidating frontend queries when backend data changes. It uses Server-Sent Events (SSE), supports
-exact topic subscriptions, and can fan updates across multiple server instances with Redis Streams.
+SSE Query Bridge connects backend changes to frontend cache invalidation over Server-Sent Events
+(SSE). HTTP queries remain the source of truth; bridge events only say which exact topic may be
+stale.
 
-> Status: pre-v1 prototype. Coordinates and APIs are provisional.
+> **Status:** experimental pre-v0.1. APIs, coordinates, and configuration may change before the
+> first release. The implementation is in progress and packages are not ready for production use.
+
+The [version 1 protocol](docs/protocol-v1.md) specifies best-effort live delivery. Events can be
+lost or duplicated, there is no replay, and clients resynchronize active query mappings after every
+connection or reconnection.
+
+## Start here
+
+- [Quickstart](docs/quickstart.md) — build the repository and understand the planned integration
+- [Topic design](docs/topics.md) — choose safe, stable routing names
+- [Security](SECURITY.md) — deployment requirements and vulnerability reporting
+- [Operations](docs/operations.md) — proxies, Redis failure, shutdown, and monitoring
+- [Compatibility](docs/compatibility.md) — planned v0.1 runtime support
+- [Contributing](CONTRIBUTING.md) — local checks and change rules
 
 ## Repository layout
 
 - `java/sse-query-bridge-core` — transport-neutral event contracts
-- `java/sse-query-bridge-spring-boot-starter` — Spring Boot 4 MVC endpoint and in-memory provider
-- `java/redis` — Redis Streams provider for multi-instance deployments
-- `js/packages/core` — same-origin EventSource client
-- `js/packages/tanstack-query` — TanStack Query invalidation adapter
-- `js/packages/react` — React topic-registration hook
-- `examples/mvc-react` — runnable Spring MVC + React two-tab showcase
+- `java/sse-query-bridge-spring-boot-starter` — Spring MVC endpoint and local provider
+- `java/redis` — Redis Pub/Sub provider for multi-instance deployments
+- `js/packages/core` — framework-free, same-origin EventSource client
+- `js/packages/tanstack-query` — TanStack Query adapter
+- `examples/mvc-react` — Spring MVC + React two-tab showcase
 
-## Current baseline
+## Build the current workspace
 
-- Java 21
-- Spring Boot 4.1
-- Spring MVC
-- TanStack Query 5
-- React 18+
-- Apache License 2.0 (planned before publication)
-
-## Build
+Requirements: Java 21, Maven, Node.js, and Corepack.
 
 ```bash
 cd java
@@ -34,13 +40,11 @@ mvn test
 
 ```bash
 cd js
-corepack pnpm install
+corepack pnpm install --frozen-lockfile
 corepack pnpm build
 corepack pnpm typecheck
 corepack pnpm test
 ```
 
-See [the frontend README](js/README.md) for the current TypeScript API. Redis deployment guidance,
-release metadata, and the license file are part of the next implementation slice.
-
-The [MVC + React showcase](examples/mvc-react/README.md) demonstrates the full update flow locally.
+See the [quickstart](docs/quickstart.md) for the runnable two-tab path. The project is licensed under
+[Apache-2.0](LICENSE); publication still waits for the remaining release gates.
