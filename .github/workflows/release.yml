@@ -3,8 +3,19 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      npm_artifact_run_id:
+        description: Release run containing the verified npm tarballs
+        required: true
+        type: string
+      release_tag:
+        description: Tag used in the npm artifact name
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: read
   id-token: write
 
@@ -14,6 +25,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event_name == 'push'
     name: Verify release candidate
     runs-on: ubuntu-latest
     steps:
@@ -86,11 +98,30 @@ jobs:
         with:
           node-version: '22.18.0'
           registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@latest
+      - run: npm install --global npm@11.18.0
       - uses: actions/download-artifact@v4
         with:
           name: npm-release-${{ github.ref_name }}
           path: npm-packages
+      - run: for package in ./npm-packages/*.tgz; do npm publish "$package" --access public; done
+
+  npm-retry:
+    name: Retry verified npm publication with OIDC
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.18.0
+      - name: Download tarballs from the verified release run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.npm_artifact_run_id }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "npm-release-$RELEASE_TAG" --dir npm-packages
       - run: for package in ./npm-packages/*.tgz; do npm publish "$package" --access public; done
 
   complete:
