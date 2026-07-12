@@ -26,12 +26,17 @@ jobs:
           cache: pnpm
           cache-dependency-path: js/pnpm-lock.yaml
       - run: corepack enable
-      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release verify -Dgpg.skip=true
+      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release clean install -Dgpg.skip=true
       - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test && pnpm check:packages
         working-directory: js
+      - run: pnpm --filter './packages/**' -r pack --pack-destination "$GITHUB_WORKSPACE/release-candidate/npm"
+        working-directory: js
+      - name: Stage file-based Maven repository
+        run: |
+          mkdir -p release-candidate/maven/io/github/khopland
+          cp -R ~/.m2/repository/io/github/khopland/ssequerybridge release-candidate/maven/io/github/khopland/
       - uses: actions/upload-artifact@v4
         with:
-          name: release-candidate
-          path: |
-            java/*/target/*.jar
-            java/*/target/*.pom
+          name: release-candidate-${{ github.sha }}
+          path: release-candidate
+          if-no-files-found: error

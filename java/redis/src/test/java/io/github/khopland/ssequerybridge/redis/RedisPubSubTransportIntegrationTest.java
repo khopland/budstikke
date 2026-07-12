@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
@@ -39,8 +41,45 @@ class RedisPubSubTransportIntegrationTest {
         }
     }
 
+    @Test
+    void keepsLocalDeliveryDuringOutageAndRecoversCrossInstanceDelivery() throws Exception {
+        try (Fixture first = fixture(); Fixture second = fixture()) {
+            LinkedBlockingQueue<InvalidationEvent> local = new LinkedBlockingQueue<>();
+            LinkedBlockingQueue<InvalidationEvent> remote = new LinkedBlockingQueue<>();
+            first.transport.subscribe(Set.of("orders"), local::add);
+            second.transport.subscribe(Set.of("orders"), remote::add);
+            awaitUp(first.transport);
+            awaitUp(second.transport);
+
+            REDIS.getDockerClient().stopContainerCmd(REDIS.getContainerId()).withTimeout(1).exec();
+            InvalidationEvent duringOutage = event("during-outage");
+            first.transport.publish(duringOutage);
+
+            assertThat(local.poll(1, TimeUnit.SECONDS)).isEqualTo(duringOutage);
+            assertThat(remote.poll(200, TimeUnit.MILLISECONDS)).isNull();
+            awaitState(first.transport, RedisPubSubTransport.State.DEGRADED);
+            awaitState(second.transport, RedisPubSubTransport.State.DEGRADED);
+
+            REDIS.getDockerClient().startContainerCmd(REDIS.getContainerId()).exec();
+            awaitUp(first.transport);
+            awaitUp(second.transport);
+            InvalidationEvent afterRecovery = event("after-recovery");
+            first.transport.publish(afterRecovery);
+
+            assertThat(remote.poll(5, TimeUnit.SECONDS)).isEqualTo(afterRecovery);
+        } finally {
+            if (!REDIS.isRunning()) REDIS.getDockerClient().startContainerCmd(REDIS.getContainerId()).exec();
+        }
+    }
+
+    private static InvalidationEvent event(String id) {
+        return new InvalidationEvent(1, id, "orders", Instant.parse("2026-01-02T03:04:05Z"));
+    }
+
     private static Fixture fixture() {
-        LettuceConnectionFactory connection = new LettuceConnectionFactory(REDIS.getHost(), REDIS.getMappedPort(6379));
+        RedisStandaloneConfiguration server = new RedisStandaloneConfiguration(REDIS.getHost(), REDIS.getMappedPort(6379));
+        LettuceClientConfiguration client = LettuceClientConfiguration.builder().commandTimeout(Duration.ofSeconds(1)).build();
+        LettuceConnectionFactory connection = new LettuceConnectionFactory(server, client);
         connection.afterPropertiesSet();
         StringRedisTemplate redis = new StringRedisTemplate(connection);
         redis.afterPropertiesSet();
@@ -48,9 +87,14 @@ class RedisPubSubTransportIntegrationTest {
     }
 
     private static void awaitUp(RedisPubSubTransport transport) throws InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        while (transport.state() != RedisPubSubTransport.State.UP && System.nanoTime() < deadline) Thread.sleep(10);
-        assertThat(transport.state()).isEqualTo(RedisPubSubTransport.State.UP);
+        awaitState(transport, RedisPubSubTransport.State.UP);
+    }
+
+    private static void awaitState(RedisPubSubTransport transport, RedisPubSubTransport.State state)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        while (transport.state() != state && System.nanoTime() < deadline) Thread.sleep(10);
+        assertThat(transport.state()).isEqualTo(state);
     }
 
     private record Fixture(LettuceConnectionFactory connection, RedisPubSubTransport transport) implements AutoCloseable {

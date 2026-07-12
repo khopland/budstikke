@@ -25,10 +25,34 @@ Reconsider WebFlux only when a repeatable ingress load test at the required conc
 | `pnpm build && pnpm check:packages` | Pass: tsdown build, packed ESM imports, declarations, publint/ATTW, and Vite consumer bundle |
 | `pnpm pack` for both public packages | Pass; tarballs contain only dist files, package metadata, README, and LICENSE |
 
+## Install a release candidate without publishing
+
+Run **Release candidate dry run** from the intended commit, then download and extract its `release-candidate-<commit>` artifact. The artifact contains:
+
+- `maven/`: a file-based Maven repository with `0.1.0-SNAPSHOT` Java artifacts;
+- `npm/`: the exact `0.1.0` package tarballs produced by the verified build.
+
+Point a test application's Maven repository at the extracted directory:
+
+```xml
+<repository>
+  <id>sse-query-bridge-release-candidate</id>
+  <url>file:///absolute/path/to/release-candidate/maven</url>
+</repository>
+```
+
+Use version `0.1.0-SNAPSHOT` for `io.github.khopland.ssequerybridge:sse-query-bridge-core`, `sse-query-bridge-spring-boot-starter`, and `sse-query-bridge-redis`. Install the Node packages directly from their tarballs:
+
+```sh
+pnpm add /absolute/path/to/release-candidate/npm/khopland-sse-query-bridge-0.1.0.tgz
+pnpm add /absolute/path/to/release-candidate/npm/khopland-sse-query-bridge-tanstack-0.1.0.tgz
+```
+
+Run the consumer's build and tests, then start it and verify an authenticated SSE connection, `ready`, invalidation delivery, reconnect resynchronization, and Redis delivery between two instances. Record the workflow run URL, commit SHA, consumer commit, and results here before release. No registry or public release is involved.
+
 ## Open release blockers
 
 - Run Redis outage/recovery and two-instance delivery with Docker available. The integration test exists but was skipped locally; this gate is unresolved.
-- Run the example against actual release-candidate registry coordinates. Local reactor artifacts and npm tarballs pass, but nothing was published during this check.
+- Run an external consumer against the artifact produced by **Release candidate dry run**, following the install procedure above. Local reactor artifacts and npm tarballs pass, but the uploaded candidate has not yet been consumed outside this repository.
 - Close or explicitly de-scope every open P0/P1 milestone issue. Issue state, not locally present code, is the release record.
 - Exercise the chosen production ingress at the intended connection count and confirm immediate `ready`, unbuffered heartbeats, p95 delivery below one second, memory within its budget, and complete connection cleanup after churn.
-
