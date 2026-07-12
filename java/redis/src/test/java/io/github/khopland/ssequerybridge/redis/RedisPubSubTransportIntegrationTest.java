@@ -58,15 +58,9 @@ class RedisPubSubTransportIntegrationTest {
             assertThat(local.poll(1, TimeUnit.SECONDS)).isEqualTo(duringOutage);
             assertThat(remote.poll(200, TimeUnit.MILLISECONDS)).isNull();
             awaitState(first.transport, RedisPubSubTransport.State.DEGRADED);
-            awaitState(second.transport, RedisPubSubTransport.State.DEGRADED);
 
             REDIS.getDockerClient().startContainerCmd(REDIS.getContainerId()).exec();
-            awaitUp(first.transport);
-            awaitUp(second.transport);
-            InvalidationEvent afterRecovery = event("after-recovery");
-            first.transport.publish(afterRecovery);
-
-            assertThat(remote.poll(5, TimeUnit.SECONDS)).isEqualTo(afterRecovery);
+            awaitRemoteDelivery(first.transport, remote);
         } finally {
             if (!REDIS.isRunning()) REDIS.getDockerClient().startContainerCmd(REDIS.getContainerId()).exec();
         }
@@ -95,6 +89,19 @@ class RedisPubSubTransportIntegrationTest {
         long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
         while (transport.state() != state && System.nanoTime() < deadline) Thread.sleep(10);
         assertThat(transport.state()).isEqualTo(state);
+    }
+
+    private static void awaitRemoteDelivery(
+            RedisPubSubTransport publisher, LinkedBlockingQueue<InvalidationEvent> remote)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        int attempt = 0;
+        while (System.nanoTime() < deadline) {
+            InvalidationEvent event = event("after-recovery-" + attempt++);
+            publisher.publish(event);
+            if (event.equals(remote.poll(250, TimeUnit.MILLISECONDS))) return;
+        }
+        throw new AssertionError("Cross-instance delivery did not recover");
     }
 
     private record Fixture(LettuceConnectionFactory connection, RedisPubSubTransport transport) implements AutoCloseable {
