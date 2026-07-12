@@ -14,9 +14,6 @@ export default defineConfig({
       "@khopland/sse-query-bridge-tanstack": fileURLToPath(
         new URL("../../../js/packages/tanstack-query/src/index.ts", import.meta.url),
       ),
-      "@khopland/sse-query-bridge-react": fileURLToPath(
-        new URL("../../../js/packages/react/src/index.ts", import.meta.url),
-      ),
     },
   },
   server: {

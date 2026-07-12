@@ -1,0 +1,58 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+
+const root = resolve(import.meta.dirname, "..");
+const packages = ["core", "tanstack-query"];
+const temporary = await mkdtemp(join(tmpdir(), "sse-query-bridge-pack-"));
+
+function run(command, args, cwd = root) {
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", stdio: "pipe" });
+  if (result.status !== 0) throw new Error(`${command} ${args.join(" ")}\n${result.stdout}${result.stderr}`);
+  return result.stdout;
+}
+
+try {
+  const tarballs = [];
+  for (const name of packages) {
+    const directory = join(root, "packages", name);
+    const { filename, files } = JSON.parse(run("pnpm", ["pack", "--json", "--pack-destination", temporary], directory));
+    const unexpected = files.map(({ path }) => path).filter((path) =>
+      path !== "package.json" && path !== "README.md" && path !== "LICENSE" && !path.startsWith("dist/"));
+    if (unexpected.length) throw new Error(`${name} tarball contains unexpected files: ${unexpected.join(", ")}`);
+    const tarball = resolve(filename);
+    run("pnpm", ["exec", "publint", "run", tarball, "--strict"]);
+    run("pnpm", ["exec", "attw", tarball, "--profile", "esm-only"]);
+    tarballs.push(tarball);
+  }
+
+  const nodeConsumer = join(temporary, "node-consumer");
+  await mkdir(nodeConsumer);
+  await writeFile(join(nodeConsumer, "package.json"), JSON.stringify({ type: "module", private: true }));
+  run("npm", ["install", "--ignore-scripts", ...tarballs], nodeConsumer);
+  await writeFile(join(nodeConsumer, "index.mjs"), [
+    'import { SseQueryBridgeClient } from "@khopland/sse-query-bridge";',
+    'import { createTanStackBridge } from "@khopland/sse-query-bridge-tanstack";',
+    'if (typeof SseQueryBridgeClient !== "function" || typeof createTanStackBridge !== "function") process.exit(1);',
+  ].join("\n"));
+  run("node", ["index.mjs"], nodeConsumer);
+
+  const viteConsumer = join(temporary, "vite-consumer");
+  await mkdir(join(viteConsumer, "src"), { recursive: true });
+  await writeFile(join(viteConsumer, "package.json"), JSON.stringify({ type: "module", private: true }));
+  await writeFile(join(viteConsumer, "index.html"), '<script type="module" src="/src.js"></script>');
+  await writeFile(join(viteConsumer, "src.js"), [
+    'import { SseQueryBridgeClient } from "@khopland/sse-query-bridge";',
+    'import { createTanStackBridge } from "@khopland/sse-query-bridge-tanstack";',
+    'console.log(SseQueryBridgeClient, createTanStackBridge);',
+  ].join("\n"));
+  run("npm", ["install", "--ignore-scripts", "vite@7.3.6", ...tarballs], viteConsumer);
+  run("npx", ["vite", "build"], viteConsumer);
+
+  const adapter = await readFile(join(root, "packages/tanstack-query/dist/index.js"), "utf8");
+  if (!adapter.includes('from "@tanstack/query-core"')) throw new Error("TanStack Query was bundled unexpectedly");
+  console.log("Package tarballs, Node ESM import, and Vite bundle verified.");
+} finally {
+  await rm(temporary, { recursive: true, force: true });
+}
