@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "SSE client for invalidating frontend queries from backend update events.",
   "type": "module",
+  "sideEffects": false,
   "license": "Apache-2.0",
   "author": "Kristoffer L. Hopland",
   "repository": {
@@ -25,15 +26,17 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "pnpm --dir ../.. build"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -1,88 +1,101 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { SseQueryBridgeClient, type EventSourceLike } from "./index.js";
 
 class FakeSource implements EventSourceLike {
-  readonly listeners = new Map<string, (event: MessageEvent<string>) => void>();
+  readonly listeners = new Map<string, (event: Event) => void>();
   close = vi.fn();
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
-    this.listeners.set(type, listener);
+  addEventListener(type: string, listener: (event: Event) => void): void { this.listeners.set(type, listener); }
+  emit(type: string, data = "", lastEventId = ""): void {
+    this.listeners.get(type)?.(new MessageEvent(type, { data, lastEventId }));
   }
 }
 
+const fixture = JSON.parse(readFileSync(new URL("../../../../protocol/fixtures/v1.json", import.meta.url), "utf8")) as {
+  valid: Array<{ event: string; lastEventId?: string; data: unknown }>;
+  invalid: Array<{ event: string; lastEventId?: string; data: unknown }>;
+  unsupported: Array<{ event: string; lastEventId?: string; data: unknown }>;
+};
+
 describe("SseQueryBridgeClient", () => {
-  it("reference counts exact topics and reconnects with a stable URL", () => {
+  it("reference counts topics and debounces connection changes", async () => {
     const urls: string[] = [];
     const sources: FakeSource[] = [];
     const client = new SseQueryBridgeClient({ eventSourceFactory: (url) => {
       urls.push(url); const source = new FakeSource(); sources.push(source); return source;
-    }});
+    } });
     const first = client.registerTopics(["orders", "customers"]);
     const second = client.registerTopics(["orders"]);
+    expect(urls).toHaveLength(0);
+    await vi.waitFor(() => expect(urls).toEqual(["/sse-query-bridge/events?topics=customers%2Corders"]));
     first.dispose();
-    expect(client.topics).toEqual(["orders"]);
-    expect(urls.at(-1)).toBe("/sse-query-bridge/events?topics=orders");
+    await vi.waitFor(() => expect(urls.at(-1)).toBe("/sse-query-bridge/events?topics=orders"));
     second.dispose();
-    expect(client.topics).toEqual([]);
-    expect(sources.at(-1)?.close).toHaveBeenCalled();
+    await vi.waitFor(() => expect(sources.at(-1)?.close).toHaveBeenCalled());
   });
 
-  it("delivers valid JSON events", () => {
+  it("consumes canonical fixtures and never delivers invalid events", async () => {
     let source!: FakeSource;
-    const client = new SseQueryBridgeClient({ eventSourceFactory: () => (source = new FakeSource()) });
-    const listener = vi.fn();
-    client.subscribe(listener);
-    client.registerTopics(["orders"]);
-    source.listeners.get("invalidate")?.(new MessageEvent("invalidate", {
-      data: JSON.stringify({ topic: "orders", queryKeys: [["orders", 42]], occurredAt: "2026-01-01T00:00:00Z" }),
-      lastEventId: "42",
-    }));
-    expect(listener).toHaveBeenCalledWith({
-      topic: "orders",
-      queryKeys: [["orders", 42]],
-      occurredAt: "2026-01-01T00:00:00Z",
-      id: "42",
-    });
+    const errors = vi.fn();
+    const events = vi.fn();
+    const resync = vi.fn();
+    const client = new SseQueryBridgeClient({ onError: errors, eventSourceFactory: () => (source = new FakeSource()) });
+    client.subscribeEvents(events);
+    client.subscribeResync(resync);
+    client.registerTopics(["tenant:acme/orders"]);
+    await vi.waitFor(() => expect(source).toBeDefined());
+    for (const item of fixture.valid) source.emit(item.event, JSON.stringify(item.data), item.lastEventId);
+    expect(resync).toHaveBeenCalledWith(["tenant:acme/orders"]);
+    expect(events).toHaveBeenCalledWith(fixture.valid[1]?.data);
+    for (const item of [...fixture.invalid, ...fixture.unsupported]) source.emit(item.event, JSON.stringify(item.data), item.lastEventId);
+    expect(events).toHaveBeenCalledOnce();
+    expect(errors).toHaveBeenCalledTimes(fixture.invalid.length + fixture.unsupported.length);
   });
 
-  it("opens an unfiltered connection while any global registration is active", () => {
-    const urls: string[] = [];
-    const client = new SseQueryBridgeClient({ eventSourceFactory: (url) => {
-      urls.push(url); return new FakeSource();
-    }});
-    const topic = client.registerTopics(["orders"]);
-    const firstGlobal = client.registerAll();
-    const secondGlobal = client.registerAll();
-    expect(urls.at(-1)).toBe("/sse-query-bridge/events");
-
-    firstGlobal.dispose();
-    expect(urls.at(-1)).toBe("/sse-query-bridge/events");
-    secondGlobal.dispose();
-    expect(urls.at(-1)).toBe("/sse-query-bridge/events?topics=orders");
-    topic.dispose();
-  });
-
-  it("does not reconnect when a global registration is disposed after close", () => {
+  it("emits one resync per ready, including after forced reconnect", async () => {
     const sources: FakeSource[] = [];
-    const client = new SseQueryBridgeClient({ eventSourceFactory: () => {
-      const source = new FakeSource(); sources.push(source); return source;
-    }});
-    const registration = client.registerAll();
+    const client = new SseQueryBridgeClient({ eventSourceFactory: () => { const source = new FakeSource(); sources.push(source); return source; } });
+    const resync = vi.fn();
+    client.subscribeResync(resync);
+    const first = client.registerTopics(["orders"]);
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    sources[0]?.emit("ready", '{"version":1}');
+    client.registerTopics(["customers"]);
+    await vi.waitFor(() => expect(sources).toHaveLength(2));
+    sources[1]?.emit("ready", '{"version":1}');
+    expect(resync).toHaveBeenNthCalledWith(1, ["orders"]);
+    expect(resync).toHaveBeenNthCalledWith(2, ["customers", "orders"]);
+    first.dispose();
+  });
 
+  it("reports connection state and errors separately from event listeners", async () => {
+    let source!: FakeSource;
+    const states: string[] = [];
+    const errors = vi.fn();
+    const events = vi.fn();
+    const client = new SseQueryBridgeClient({ onError: errors, eventSourceFactory: () => (source = new FakeSource()) });
+    client.subscribeState((state) => states.push(state));
+    client.subscribeEvents(events);
+    client.registerTopics(["orders"]);
+    await vi.waitFor(() => expect(source).toBeDefined());
+    source.emit("open");
+    source.emit("error");
+    expect(states).toEqual(["connecting", "open", "degraded"]);
+    expect(errors).toHaveBeenCalledOnce();
+    expect(events).not.toHaveBeenCalled();
+  });
+
+  it("closes idempotently and stale registrations cannot reopen it", async () => {
+    const sources: FakeSource[] = [];
+    const client = new SseQueryBridgeClient({ eventSourceFactory: () => { const source = new FakeSource(); sources.push(source); return source; } });
+    const registration = client.registerTopics(["orders"]);
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    client.close();
     client.close();
     registration.dispose();
-
+    await new Promise((resolve) => setTimeout(resolve, 1));
     expect(sources).toHaveLength(1);
     expect(sources[0]?.close).toHaveBeenCalledOnce();
-  });
-
-  it("supports a configurable named SSE event", () => {
-    let source!: FakeSource;
-    const client = new SseQueryBridgeClient({
-      eventName: "custom-invalidation",
-      eventSourceFactory: () => (source = new FakeSource()),
-    });
-    client.registerAll();
-    expect(source.listeners.has("custom-invalidation")).toBe(true);
-    expect(source.listeners.has("message")).toBe(false);
+    expect(() => client.registerTopics(["orders"])).toThrow("closed");
   });
 });

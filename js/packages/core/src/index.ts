@@ -1,28 +1,22 @@
-export type BridgeQueryKey = readonly unknown[];
-
-/** Wire envelope emitted by the Spring starter. */
 export interface BridgeEvent {
-  id: string;
-  /** The single exact topic affected by this event. */
-  topic: string;
-  queryKeys: readonly BridgeQueryKey[];
-  occurredAt: string;
+  readonly version: 1;
+  readonly id: string;
+  readonly topic: string;
+  readonly occurredAt: string;
 }
 
+export type ConnectionState = "connecting" | "open" | "degraded" | "closed";
 export type BridgeEventListener = (event: BridgeEvent) => void;
+export type ResyncListener = (topics: readonly string[]) => void;
 
 export interface EventSourceLike {
   close(): void;
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
+  addEventListener(type: string, listener: (event: Event) => void): void;
 }
 
 export interface BridgeClientOptions {
-  /** SSE endpoint. Relative URLs remain same-origin. */
   url?: string;
-  /** Query parameter used for the comma-separated exact topic list. */
   topicsParameter?: string;
-  /** Named SSE event emitted by the server. */
-  eventName?: string;
   eventSourceFactory?: (url: string) => EventSourceLike;
   onError?: (error: unknown) => void;
 }
@@ -31,130 +25,152 @@ export interface TopicRegistration {
   dispose(): void;
 }
 
-/**
- * Owns one EventSource and reconnects it when the set of registered topics changes.
- * Topic registrations are reference counted so independently mounted pages/components
- * can safely share one client.
- */
+const TOPIC = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
 export class SseQueryBridgeClient {
-  readonly #options: Required<Pick<BridgeClientOptions, "url" | "topicsParameter" | "eventName">> & BridgeClientOptions;
+  readonly #options: Required<Pick<BridgeClientOptions, "url" | "topicsParameter">> & BridgeClientOptions;
   readonly #topicReferences = new Map<string, number>();
-  readonly #listeners = new Set<BridgeEventListener>();
+  readonly #eventListeners = new Set<BridgeEventListener>();
+  readonly #resyncListeners = new Set<ResyncListener>();
+  readonly #stateListeners = new Set<(state: ConnectionState) => void>();
   #source?: EventSourceLike;
-  #globalReferences = 0;
-  #registrationGeneration = 0;
+  #reconnectTimer?: ReturnType<typeof setTimeout>;
+  #generation = 0;
+  #closed = false;
+  #state: ConnectionState = "closed";
 
   constructor(options: BridgeClientOptions = {}) {
-    this.#options = {
-      url: "/sse-query-bridge/events",
-      topicsParameter: "topics",
-      eventName: "invalidate",
-      ...options,
-    };
+    this.#options = { url: "/sse-query-bridge/events", topicsParameter: "topics", ...options };
   }
 
   get topics(): readonly string[] {
     return [...this.#topicReferences.keys()].sort();
   }
 
+  get state(): ConnectionState {
+    return this.#state;
+  }
+
   registerTopics(topics: Iterable<string>): TopicRegistration {
-    const generation = this.#registrationGeneration;
+    if (this.#closed) throw new Error("SSE Query Bridge client is closed");
+    const generation = this.#generation;
     const registered = [...new Set(topics)].map(validateTopic);
-    for (const topic of registered) {
-      this.#topicReferences.set(topic, (this.#topicReferences.get(topic) ?? 0) + 1);
-    }
-    if (registered.length > 0) this.#reconnect();
+    for (const topic of registered) this.#topicReferences.set(topic, (this.#topicReferences.get(topic) ?? 0) + 1);
+    if (registered.length) this.#scheduleReconnect();
 
     let active = true;
-    return {
-      dispose: () => {
-        if (!active) return;
-        active = false;
-        if (generation !== this.#registrationGeneration) return;
-        for (const topic of registered) {
-          const references = this.#topicReferences.get(topic);
-          if (references === 1) this.#topicReferences.delete(topic);
-          else if (references !== undefined) this.#topicReferences.set(topic, references - 1);
-        }
-        if (registered.length > 0) this.#reconnect();
-      },
-    };
+    return { dispose: () => {
+      if (!active) return;
+      active = false;
+      if (generation !== this.#generation) return;
+      for (const topic of registered) {
+        const count = this.#topicReferences.get(topic);
+        if (count === 1) this.#topicReferences.delete(topic);
+        else if (count) this.#topicReferences.set(topic, count - 1);
+      }
+      if (registered.length) this.#scheduleReconnect();
+    } };
   }
 
-  /** Registers an unfiltered/global stream connection. Reference counted like topics. */
-  registerAll(): TopicRegistration {
-    const generation = this.#registrationGeneration;
-    this.#globalReferences += 1;
-    this.#reconnect();
-    let active = true;
-    return {
-      dispose: () => {
-        if (!active) return;
-        active = false;
-        if (generation !== this.#registrationGeneration) return;
-        this.#globalReferences -= 1;
-        this.#reconnect();
-      },
-    };
+  subscribeEvents(listener: BridgeEventListener): () => void {
+    this.#eventListeners.add(listener);
+    return () => this.#eventListeners.delete(listener);
   }
 
-  subscribe(listener: BridgeEventListener): () => void {
-    this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
+  subscribeResync(listener: ResyncListener): () => void {
+    this.#resyncListeners.add(listener);
+    return () => this.#resyncListeners.delete(listener);
+  }
+
+  subscribeState(listener: (state: ConnectionState) => void): () => void {
+    this.#stateListeners.add(listener);
+    return () => this.#stateListeners.delete(listener);
   }
 
   close(): void {
+    if (this.#closed) return;
+    this.#closed = true;
+    this.#generation++;
+    if (this.#reconnectTimer) clearTimeout(this.#reconnectTimer);
     this.#source?.close();
     this.#source = undefined;
     this.#topicReferences.clear();
-    this.#globalReferences = 0;
-    this.#registrationGeneration += 1;
+    this.#setState("closed");
+  }
+
+  #scheduleReconnect(): void {
+    if (this.#reconnectTimer) clearTimeout(this.#reconnectTimer);
+    this.#reconnectTimer = setTimeout(() => {
+      this.#reconnectTimer = undefined;
+      this.#reconnect();
+    }, 0);
   }
 
   #reconnect(): void {
     this.#source?.close();
     this.#source = undefined;
-    if (this.#topicReferences.size === 0 && this.#globalReferences === 0) return;
-
-    const url = new URL(this.#options.url, globalThis.location?.href ?? "http://localhost");
-    if (this.#globalReferences === 0) {
-      url.searchParams.set(this.#options.topicsParameter, this.topics.join(","));
-    } else {
-      url.searchParams.delete(this.#options.topicsParameter);
+    if (!this.#topicReferences.size || this.#closed) {
+      this.#setState("closed");
+      return;
     }
+    this.#setState("connecting");
+    const url = new URL(this.#options.url, globalThis.location?.href ?? "http://localhost");
+    url.searchParams.set(this.#options.topicsParameter, this.topics.join(","));
     const source = this.#options.eventSourceFactory
       ? this.#options.eventSourceFactory(relativeIfConfigured(this.#options.url, url))
       : new EventSource(relativeIfConfigured(this.#options.url, url));
-    source.addEventListener(this.#options.eventName, (message) => this.#handleMessage(message));
-    source.addEventListener("error", (error) => this.#options.onError?.(error));
+    source.addEventListener("open", () => this.#setState("open"));
+    source.addEventListener("ready", (event) => this.#handleReady(event as MessageEvent<string>));
+    source.addEventListener("invalidate", (event) => this.#handleInvalidate(event as MessageEvent<string>));
+    source.addEventListener("error", (error) => {
+      this.#setState("degraded");
+      this.#options.onError?.(error);
+    });
     this.#source = source;
   }
 
-  #handleMessage(message: MessageEvent<string>): void {
+  #handleReady(message: MessageEvent<string>): void {
     try {
-      const parsed = JSON.parse(message.data) as BridgeEvent;
-      if (
-        !parsed ||
-        typeof parsed.topic !== "string" ||
-        !Array.isArray(parsed.queryKeys) ||
-        !parsed.queryKeys.every(Array.isArray)
-      ) {
-        throw new TypeError("Invalid SSE Query Bridge event");
-      }
-      const event = message.lastEventId && !parsed.id ? { ...parsed, id: message.lastEventId } : parsed;
-      for (const listener of this.#listeners) listener(event);
+      const value = JSON.parse(message.data) as unknown;
+      if (!isRecord(value) || value.version !== 1) throw new TypeError("Invalid ready event");
+      for (const listener of this.#resyncListeners) listener(this.topics);
     } catch (error) {
       this.#options.onError?.(error);
     }
   }
+
+  #handleInvalidate(message: MessageEvent<string>): void {
+    try {
+      const value = JSON.parse(message.data) as unknown;
+      if (!isBridgeEvent(value) || message.lastEventId !== value.id) throw new TypeError("Invalid invalidate event");
+      for (const listener of this.#eventListeners) listener(value);
+    } catch (error) {
+      this.#options.onError?.(error);
+    }
+  }
+
+  #setState(state: ConnectionState): void {
+    if (state === this.#state) return;
+    this.#state = state;
+    for (const listener of this.#stateListeners) listener(state);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isBridgeEvent(value: unknown): value is BridgeEvent {
+  if (!isRecord(value)) return false;
+  return value.version === 1 && typeof value.id === "string" && value.id.length > 0 && value.id.length <= 128
+    && typeof value.topic === "string" && TOPIC.test(value.topic)
+    && typeof value.occurredAt === "string" && INSTANT.test(value.occurredAt) && !Number.isNaN(Date.parse(value.occurredAt));
 }
 
 function validateTopic(topic: string): string {
-  const normalized = topic.trim();
-  if (!normalized || normalized.includes(",")) {
-    throw new TypeError("Topics must be non-empty and cannot contain commas");
-  }
-  return normalized;
+  if (!TOPIC.test(topic)) throw new TypeError(`Invalid topic: ${topic}`);
+  return topic;
 }
 
 function relativeIfConfigured(configured: string, url: URL): string {

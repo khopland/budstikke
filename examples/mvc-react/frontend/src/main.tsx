@@ -1,20 +1,22 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { SseQueryBridgeClient } from "@khopland/sse-query-bridge";
 import { createTanStackBridge } from "@khopland/sse-query-bridge-tanstack";
-import { useSseQueryBridgeTopics } from "@khopland/sse-query-bridge-react";
 import "./styles.css";
 
 type Todo = { id: number; title: string; completed: boolean };
 
 const queryClient = new QueryClient();
 const events = new SseQueryBridgeClient();
-createTanStackBridge(events, queryClient);
+const bridge = createTanStackBridge(events, queryClient);
 
 function TodoPage() {
   const [title, setTitle] = useState("");
-  useSseQueryBridgeTopics(events, ["todos"]);
+  useEffect(() => {
+    const registration = bridge.register({ topic: "todos", queryKey: ["todos"] });
+    return () => registration.dispose();
+  }, []);
 
   const todos = useQuery({
     queryKey: ["todos"],

@@ -1,14 +1,24 @@
 {
   "name": "sse-query-bridge-js",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
-    "build": "pnpm -r build",
+    "build": "tsdown --workspace",
+    "check:packages": "node scripts/verify-packages.mjs",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@types/node": "catalog:",
+    "publint": "^0.3.21",
+    "tsdown": "^0.22.5",
+    "typescript": "catalog:",
+    "vite": "^7.3.6",
+    "vitest": "catalog:"
   }
 }
