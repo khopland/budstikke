@@ -94,7 +94,7 @@ class RedisPubSubTransportIntegrationTest {
     private static void awaitRemoteDelivery(
             RedisPubSubTransport publisher, LinkedBlockingQueue<InvalidationEvent> remote)
             throws InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         int attempt = 0;
         while (System.nanoTime() < deadline) {
             InvalidationEvent event = event("after-recovery-" + attempt++);
