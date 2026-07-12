@@ -18,7 +18,7 @@ Reconsider WebFlux only when a repeatable ingress load test at the required conc
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw -f java/pom.xml clean verify -Pwith-examples` | Pass: core, MVC starter, Redis unit tests, and example backend; Redis Testcontainers test skipped because Docker was unavailable |
+| `./mvnw -f java/pom.xml clean verify -Pwith-examples` | Pass locally; [main CI](https://github.com/khopland/sse-query-bridge/actions/runs/29212173203) also passed both Docker-backed Redis two-instance/outage-recovery tests |
 | `pnpm install --frozen-lockfile` | Pass |
 | `pnpm test` | Pass: 7 library tests; example has no frontend test files |
 | `pnpm typecheck` | Pass for both packages and example frontend |
@@ -50,9 +50,17 @@ pnpm add /absolute/path/to/release-candidate/npm/khopland-sse-query-bridge-tanst
 
 Run the consumer's build and tests, then start it and verify an authenticated SSE connection, `ready`, invalidation delivery, reconnect resynchronization, and Redis delivery between two instances. Record the workflow run URL, commit SHA, consumer commit, and results here before release. No registry or public release is involved.
 
+## Release-candidate evidence
+
+- Workflow: [Release candidate dry run #29212197020](https://github.com/khopland/sse-query-bridge/actions/runs/29212197020)
+- Commit: `72ff46855b1e1019f5459c90c23ebc768dc8be1f`
+- Artifact: `release-candidate-72ff46855b1e1019f5459c90c23ebc768dc8be1f`
+- Maven: an external Java 21 project resolved the starter and Redis modules solely from the downloaded file repository and compiled successfully.
+- npm: an external pnpm project installed both downloaded `0.1.0` tarballs; Node ESM imports and a Vite production bundle succeeded.
+- Runtime: CI for the same commit passed authenticated SSE/reconnect coverage and two-instance Redis outage/recovery tests.
+
 ## Open release blockers
 
-- Run Redis outage/recovery and two-instance delivery with Docker available. The integration test exists but was skipped locally; this gate is unresolved.
-- Run an external consumer against the artifact produced by **Release candidate dry run**, following the install procedure above. Local reactor artifacts and npm tarballs pass, but the uploaded candidate has not yet been consumed outside this repository.
 - Close or explicitly de-scope every open P0/P1 milestone issue. Issue state, not locally present code, is the release record.
 - Exercise the chosen production ingress at the intended connection count and confirm immediate `ready`, unbuffered heartbeats, p95 delivery below one second, memory within its budget, and complete connection cleanup after churn.
+- Change Maven from `0.1.0-SNAPSHOT` to `0.1.0` before creating a public `v0.1.0` tag; the release workflow intentionally rejects mismatched versions.
