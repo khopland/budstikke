@@ -1,5 +1,6 @@
 package io.github.khopland.ssequerybridge.mvc;
 
+import io.github.khopland.ssequerybridge.ExactTopicFanout;
 import io.github.khopland.ssequerybridge.InvalidationPublisher;
 import io.github.khopland.ssequerybridge.InvalidationSubscriber;
 import java.time.Clock;
@@ -20,13 +21,14 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class SseQueryBridgeAutoConfiguration {
     @Bean
     @ConditionalOnProperty(prefix = "sse-query-bridge", name = "provider", havingValue = "memory", matchIfMissing = true)
-    @ConditionalOnMissingBean(InMemoryUpdateBroker.class)
-    InMemoryUpdateBroker inMemoryUpdateBroker() { return new InMemoryUpdateBroker(); }
+    MemoryFanout memoryFanout(BridgeMetrics metrics) {
+        return new MemoryFanout(new ExactTopicFanout(metrics::subscriberFailed));
+    }
 
     @Bean @ConditionalOnMissingBean
-    InvalidationPublisher inMemoryInvalidationPublisher(InMemoryUpdateBroker broker) { return broker::publish; }
+    InvalidationPublisher inMemoryInvalidationPublisher(MemoryFanout fanout) { return fanout.value()::publish; }
     @Bean @ConditionalOnMissingBean
-    InvalidationSubscriber inMemoryInvalidationSubscriber(InMemoryUpdateBroker broker) { return broker::subscribe; }
+    InvalidationSubscriber inMemoryInvalidationSubscriber(MemoryFanout fanout) { return fanout.value()::subscribe; }
     @Bean @ConditionalOnMissingBean
     Clock sseQueryBridgeClock() { return Clock.systemUTC(); }
     @Bean @ConditionalOnMissingBean
@@ -39,5 +41,9 @@ public class SseQueryBridgeAutoConfiguration {
     SseUpdateController sseUpdateController(InvalidationSubscriber subscriber, SseQueryBridgeProperties properties,
                                             TopicAccessPolicy topicAccessPolicy, BridgeMetrics metrics) {
         return new SseUpdateController(subscriber, properties, topicAccessPolicy, metrics);
+    }
+
+    private record MemoryFanout(ExactTopicFanout value) implements AutoCloseable {
+        @Override public void close() { value.close(); }
     }
 }

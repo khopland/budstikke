@@ -2,11 +2,13 @@
   "valid": [
     {
       "name": "ready",
+      "targets": ["browser-client"],
       "event": "ready",
       "data": { "version": 1 }
     },
     {
       "name": "invalidation",
+      "targets": ["java-event", "browser-client"],
       "event": "invalidate",
       "lastEventId": "1740000000000-1",
       "data": {
@@ -20,6 +22,7 @@
   "invalid": [
     {
       "name": "missing-version",
+      "targets": ["browser-client"],
       "event": "invalidate",
       "data": {
         "id": "event-1",
@@ -29,6 +32,7 @@
     },
     {
       "name": "invalid-topic",
+      "targets": ["java-event", "browser-client"],
       "event": "invalidate",
       "data": {
         "version": 1,
@@ -38,7 +42,74 @@
       }
     },
     {
+      "name": "blank-id",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": " ",
+        "topic": "orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "null-id",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": null,
+        "topic": "orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "oversized-id",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "topic": "orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "null-topic",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": null,
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "oversized-topic",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "null-timestamp",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": "orders",
+        "occurredAt": null
+      }
+    },
+    {
       "name": "mismatched-sse-id",
+      "targets": ["browser-client"],
       "event": "invalidate",
       "lastEventId": "event-2",
       "data": {
@@ -50,6 +121,7 @@
     },
     {
       "name": "invalid-timestamp",
+      "targets": ["browser-client"],
       "event": "invalidate",
       "data": {
         "version": 1,
@@ -62,6 +134,7 @@
   "unsupported": [
     {
       "name": "future-version",
+      "targets": ["java-event", "browser-client"],
       "event": "invalidate",
       "data": {
         "version": 2,

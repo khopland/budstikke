@@ -12,12 +12,20 @@ class FakeSource implements EventSourceLike {
 }
 
 const fixture = JSON.parse(readFileSync(new URL("../../../../protocol/fixtures/v1.json", import.meta.url), "utf8")) as {
-  valid: Array<{ event: string; lastEventId?: string; data: unknown }>;
-  invalid: Array<{ event: string; lastEventId?: string; data: unknown }>;
-  unsupported: Array<{ event: string; lastEventId?: string; data: unknown }>;
+  valid: Array<{ name: string; targets: string[]; event: string; lastEventId?: string; data: unknown }>;
+  invalid: Array<{ name: string; targets: string[]; event: string; lastEventId?: string; data: unknown }>;
+  unsupported: Array<{ name: string; targets: string[]; event: string; lastEventId?: string; data: unknown }>;
 };
+const TARGETS = new Set(["java-event", "browser-client"]);
 
 describe("SseQueryBridgeClient", () => {
+  it("declares recognized targets for every conformance case", () => {
+    for (const item of [...fixture.valid, ...fixture.invalid, ...fixture.unsupported]) {
+      expect(item.targets, item.name).not.toHaveLength(0);
+      expect(item.targets.every((target) => TARGETS.has(target)), item.name).toBe(true);
+    }
+  });
+
   it("reference counts topics and debounces connection changes", async () => {
     const urls: string[] = [];
     const sources: FakeSource[] = [];
@@ -44,12 +52,13 @@ describe("SseQueryBridgeClient", () => {
     client.subscribeResync(resync);
     client.registerTopics(["tenant:acme/orders"]);
     await vi.waitFor(() => expect(source).toBeDefined());
-    for (const item of fixture.valid) source.emit(item.event, JSON.stringify(item.data), item.lastEventId);
+    for (const item of fixture.valid.filter(targetsBrowser)) source.emit(item.event, JSON.stringify(item.data), item.lastEventId);
     expect(resync).toHaveBeenCalledWith(["tenant:acme/orders"]);
     expect(events).toHaveBeenCalledWith(fixture.valid[1]?.data);
-    for (const item of [...fixture.invalid, ...fixture.unsupported]) source.emit(item.event, JSON.stringify(item.data), item.lastEventId);
+    const rejected = [...fixture.invalid, ...fixture.unsupported].filter(targetsBrowser);
+    for (const item of rejected) source.emit(item.event, JSON.stringify(item.data), item.lastEventId);
     expect(events).toHaveBeenCalledOnce();
-    expect(errors).toHaveBeenCalledTimes(fixture.invalid.length + fixture.unsupported.length);
+    expect(errors).toHaveBeenCalledTimes(rejected.length);
   });
 
   it("emits one resync per ready, including after forced reconnect", async () => {
@@ -99,3 +108,7 @@ describe("SseQueryBridgeClient", () => {
     expect(() => client.registerTopics(["orders"])).toThrow("closed");
   });
 });
+
+function targetsBrowser(item: { targets: string[] }): boolean {
+  return item.targets.includes("browser-client");
+}

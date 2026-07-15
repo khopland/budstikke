@@ -8,13 +8,22 @@
   </parent>
   <artifactId>sse-query-bridge-core</artifactId>
   <name>SSE Query Bridge Core</name>
-  <description>Transport-neutral event contracts for SSE Query Bridge.</description>
+  <description>Transport-neutral event contracts and exact-topic fan-out for SSE Query Bridge.</description>
   <dependencies>
     <dependency>
-      <groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><scope>test</scope>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

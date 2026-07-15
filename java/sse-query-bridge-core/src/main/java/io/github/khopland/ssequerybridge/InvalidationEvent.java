@@ -14,9 +14,13 @@ public record InvalidationEvent(int version, String id, String topic, Instant oc
         if (Objects.requireNonNull(id, "id").isBlank() || id.length() > 128) {
             throw new IllegalArgumentException("id must contain 1 to 128 non-blank characters");
         }
-        if (!TOPIC.matcher(Objects.requireNonNull(topic, "topic")).matches()) {
+        if (!isValidTopic(Objects.requireNonNull(topic, "topic"))) {
             throw new IllegalArgumentException("topic does not match the protocol grammar");
         }
         Objects.requireNonNull(occurredAt, "occurredAt");
+    }
+
+    static boolean isValidTopic(String topic) {
+        return topic != null && TOPIC.matcher(topic).matches();
     }
 }

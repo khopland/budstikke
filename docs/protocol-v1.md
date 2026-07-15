@@ -107,4 +107,4 @@ These require a new measured use case and, where wire behavior changes, a new pr
 
 ## Canonical fixtures
 
-[`protocol/fixtures/v1.json`](../protocol/fixtures/v1.json) is the shared language-neutral fixture. Java and TypeScript tests must consume it rather than maintain divergent copies.
+[`protocol/fixtures/v1.json`](../protocol/fixtures/v1.json) is the shared language-neutral fixture. Every case declares whether it targets the Java event model, the browser client, or both. Java and TypeScript tests must execute their targeted cases rather than maintain divergent copies.

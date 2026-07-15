@@ -22,7 +22,7 @@ connection or reconnection.
 
 ## Repository layout
 
-- `java/sse-query-bridge-core` — transport-neutral event contracts
+- `java/sse-query-bridge-core` — transport-neutral event contracts and exact-topic fan-out
 - `java/sse-query-bridge-spring-boot-starter` — Spring MVC endpoint and local provider
 - `java/redis` — Redis Pub/Sub provider for multi-instance deployments
 - `js/packages/core` — framework-free, same-origin EventSource client

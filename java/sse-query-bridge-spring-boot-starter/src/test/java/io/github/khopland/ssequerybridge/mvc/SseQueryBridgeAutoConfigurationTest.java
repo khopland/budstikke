@@ -1,7 +1,12 @@
 package io.github.khopland.ssequerybridge.mvc;
 
+import io.github.khopland.ssequerybridge.InvalidationEvent;
 import io.github.khopland.ssequerybridge.InvalidationPublisher;
 import io.github.khopland.ssequerybridge.InvalidationSubscriber;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Instant;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
@@ -27,8 +32,27 @@ class SseQueryBridgeAutoConfigurationTest {
             .run(context -> assertThat(context).doesNotHaveBean(UpdateNotifier.class));
     }
 
+    @Test void isolatesAndReportsSubscriberFailures() {
+        runner.withUserConfiguration(Metrics.class).run(context -> {
+            var subscriber = context.getBean(InvalidationSubscriber.class);
+            var publisher = context.getBean(InvalidationPublisher.class);
+            var delivered = new AtomicInteger();
+            subscriber.subscribe(Set.of("orders"), event -> { throw new IllegalStateException("broken subscriber"); });
+            subscriber.subscribe(Set.of("orders"), event -> delivered.incrementAndGet());
+
+            publisher.publish(new InvalidationEvent(1, "event-1", "orders", Instant.EPOCH));
+            publisher.publish(new InvalidationEvent(1, "event-2", "orders", Instant.EPOCH));
+
+            assertThat(delivered).hasValue(2);
+            assertThat(context.getBean(SimpleMeterRegistry.class)
+                .counter("sse.query.bridge.subscriber.failures").count()).isEqualTo(1);
+        });
+    }
+
     @Configuration(proxyBeanMethods = false)
     static class Custom { @Bean InvalidationPublisher customPublisher() { return event -> {}; } }
+    @Configuration(proxyBeanMethods = false)
+    static class Metrics { @Bean SimpleMeterRegistry meterRegistry() { return new SimpleMeterRegistry(); } }
     @Configuration(proxyBeanMethods = false)
     static class Policy { @Bean TopicAccessPolicy tenantPolicy() { return (principal, topics) -> false; } }
 }

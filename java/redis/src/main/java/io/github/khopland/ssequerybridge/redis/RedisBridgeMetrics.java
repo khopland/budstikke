@@ -15,5 +15,6 @@ final class RedisBridgeMetrics {
     void published() { increment("sse.query.bridge.redis.events.published"); }
     void delivered() { increment("sse.query.bridge.redis.events.delivered"); }
     void failure() { increment("sse.query.bridge.redis.failures"); }
+    void subscriberFailed() { increment("sse.query.bridge.subscriber.failures"); }
     private void increment(String name) { if (registry != null) registry.counter(name).increment(); }
 }

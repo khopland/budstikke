@@ -40,8 +40,9 @@ reach clients.
 
 Enforce connection, request-target, topic-count, event-size, and per-client queue limits. A slow
 client must be disconnected rather than allowed unbounded buffering. Monitor at least active
-connections, rejected subscriptions, slow-client disconnects, invalid events, reconnects, Redis
-state, and publish failures. Metric names remain experimental until the first release.
+connections, rejected subscriptions, subscriber failures, slow-client disconnects, invalid events,
+reconnects, Redis state, and publish failures. Metric names remain experimental until the first
+release.
 
 Event IDs and timestamps are diagnostic only. They do not establish global ordering or a replay
 cursor.

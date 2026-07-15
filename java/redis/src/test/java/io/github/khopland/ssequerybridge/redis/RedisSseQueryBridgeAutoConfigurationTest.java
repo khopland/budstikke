@@ -4,8 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.khopland.ssequerybridge.InvalidationEvent;
 import io.github.khopland.ssequerybridge.InvalidationPublisher;
 import io.github.khopland.ssequerybridge.InvalidationSubscriber;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Instant;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
@@ -52,8 +57,32 @@ class RedisSseQueryBridgeAutoConfigurationTest {
                 });
     }
 
+    @Test
+    void isolatesLocalSubscriberFailuresFromRedisHealth() {
+        runner.withUserConfiguration(RedisTemplateDependency.class)
+                .withPropertyValues("sse-query-bridge.provider=redis")
+                .run(context -> {
+                    var transport = context.getBean(RedisPubSubTransport.class);
+                    var delivered = new AtomicInteger();
+                    transport.onChannelSubscribed(new byte[0], 1);
+                    transport.subscribe(Set.of("orders"), event -> { throw new IllegalStateException("broken subscriber"); });
+                    transport.subscribe(Set.of("orders"), event -> delivered.incrementAndGet());
+
+                    transport.publish(new InvalidationEvent(1, "event-1", "orders", Instant.EPOCH));
+                    transport.publish(new InvalidationEvent(1, "event-2", "orders", Instant.EPOCH));
+
+                    assertThat(delivered).hasValue(2);
+                    assertThat(transport.state()).isEqualTo(RedisPubSubTransport.State.UP);
+                    assertThat(context.getBean(SimpleMeterRegistry.class)
+                            .counter("sse.query.bridge.subscriber.failures").count()).isEqualTo(1);
+                });
+    }
+
     @Configuration(proxyBeanMethods = false)
     static class RedisTemplateDependency {
+        @Bean
+        SimpleMeterRegistry meterRegistry() { return new SimpleMeterRegistry(); }
+
         @Bean
         StringRedisTemplate stringRedisTemplate() {
             StringRedisTemplate template = mock(StringRedisTemplate.class);
