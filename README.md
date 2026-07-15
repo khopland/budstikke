@@ -15,6 +15,7 @@ connection or reconnection.
 
 - [Quickstart](docs/quickstart.md) — build the repository and understand the planned integration
 - [Topic design](docs/topics.md) — choose safe, stable routing names
+- [Custom connectors](docs/custom-connectors.md) — add a JMS, Kafka, or other backend transport
 - [Security](SECURITY.md) — deployment requirements and vulnerability reporting
 - [Operations](docs/operations.md) — proxies, Redis failure, shutdown, and monitoring
 - [Compatibility](docs/compatibility.md) — planned v0.1 runtime support
