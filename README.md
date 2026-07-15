@@ -25,7 +25,7 @@ connection or reconnection.
 
 - `java/sse-query-bridge-core` — transport-neutral event contracts and exact-topic fan-out
 - `java/sse-query-bridge-spring-boot-starter` — Spring MVC endpoint and local provider
-- `java/redis` — Redis Pub/Sub provider for multi-instance deployments
+- `java/sse-query-bridge-redis` — Redis Pub/Sub provider for multi-instance deployments
 - `js/packages/core` — framework-free, same-origin EventSource client
 - `js/packages/tanstack-query` — TanStack Query adapter
 - `examples/simple-mvc-in-memory` — single-instance Spring MVC + React example

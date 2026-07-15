@@ -13,7 +13,7 @@
     <modules>
         <module>sse-query-bridge-core</module>
         <module>sse-query-bridge-spring-boot-starter</module>
-        <module>redis</module>
+        <module>sse-query-bridge-redis</module>
     </modules>
 
     <properties>
