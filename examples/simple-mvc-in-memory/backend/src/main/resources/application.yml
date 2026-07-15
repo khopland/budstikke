@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: sse-query-bridge-in-memory-example
+
+sse-query-bridge:
+  provider: memory
+  connection-timeout: 30m
+

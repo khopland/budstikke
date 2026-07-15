@@ -18,27 +18,22 @@ corepack pnpm typecheck
 corepack pnpm test
 ```
 
-## Run the two-tab example
+## Run the simple in-memory example
 
-Build and start the backend in terminal one:
+The smallest example needs no Redis or Docker. Follow the two-terminal instructions in
+[`examples/simple-mvc-in-memory`](../examples/simple-mvc-in-memory/README.md).
 
-```bash
-cd java
-mvn install -DskipTests
-cd ../examples/mvc-react/backend
-mvn spring-boot:run
-```
+## Run the two-instance Redis example
 
-Start the frontend in terminal two:
+This example additionally requires Docker Compose. From the repository root, run:
 
 ```bash
-cd js
-corepack pnpm install --frozen-lockfile
-corepack pnpm --filter sse-query-bridge-example-frontend dev
+./examples/redis/run-demo.sh
 ```
 
-Open <http://localhost:5173> in two tabs. Adding or toggling a todo in one tab refetches the
-`["todos"]` query in both.
+Open <http://localhost:5173>. Switch between the backend instances with the selector, then add or
+toggle a todo. Redis fans the invalidation out to both servers and the selected server's SSE
+connection causes the `["todos"]` query to refetch. Press Ctrl-C to stop the apps and Redis.
 
 ## v0.1 integration shape
 

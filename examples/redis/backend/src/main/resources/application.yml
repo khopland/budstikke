@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: sse-query-bridge-example
+
+app:
+  instance-id: ${INSTANCE_ID:local}
+
+sse-query-bridge:
+  provider: redis
+  connection-timeout: 30m
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [${app.instance-id}] %logger{36} - %msg%n"

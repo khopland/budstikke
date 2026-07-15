@@ -1,0 +1,12 @@
+packages:
+  - .
+  - ../../../js/packages/*
+
+allowBuilds:
+  esbuild: true
+
+catalog:
+  '@tanstack/query-core': ^5.81.5
+  '@types/node': ^22.18.0
+  typescript: ^5.9.3
+  vitest: ^4.1.10

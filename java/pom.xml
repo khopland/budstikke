@@ -100,7 +100,8 @@
         <profile>
             <id>with-examples</id>
             <modules>
-                <module>../examples/mvc-react/backend</module>
+                <module>../examples/simple-mvc-in-memory/backend</module>
+                <module>../examples/redis/backend</module>
             </modules>
         </profile>
         <profile>

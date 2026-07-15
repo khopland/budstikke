@@ -1,6 +1,6 @@
 packages:
   - packages/*
-  - ../examples/mvc-react/frontend
+  - ../examples/*/frontend
 
 allowBuilds:
   esbuild: true

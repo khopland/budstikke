@@ -27,7 +27,8 @@ connection or reconnection.
 - `java/redis` — Redis Pub/Sub provider for multi-instance deployments
 - `js/packages/core` — framework-free, same-origin EventSource client
 - `js/packages/tanstack-query` — TanStack Query adapter
-- `examples/mvc-react` — Spring MVC + React two-tab showcase
+- `examples/simple-mvc-in-memory` — single-instance Spring MVC + React example
+- `examples/redis` — Redis-backed, two-instance Spring MVC + React example
 
 ## Build the current workspace
 
@@ -46,5 +47,5 @@ corepack pnpm typecheck
 corepack pnpm test
 ```
 
-See the [quickstart](docs/quickstart.md) for the runnable two-tab path. The project is licensed under
+See the [quickstart](docs/quickstart.md) for both runnable examples. The project is licensed under
 [Apache-2.0](LICENSE); publication still waits for the remaining release gates.
