@@ -1,4 +1,7 @@
-# v0.2.0 release gate
+# v0.2.0 release record
+
+v0.2.0 was published on 2026-07-13. This file preserves the evidence used for that release; the
+current v1 work is tracked separately.
 
 Checked 2026-07-12 on macOS, Java 25 (compiling for Java 21), Node 22.23.1, and pnpm 11.11.0.
 
@@ -61,8 +64,7 @@ This candidate was produced before selecting the final public version. It valida
 - npm: an external pnpm project installed both downloaded `0.1.0` tarballs; Node ESM imports and a Vite production bundle succeeded.
 - Runtime: CI for the same commit passed authenticated SSE/reconnect coverage and two-instance Redis outage/recovery tests.
 
-## Open release blockers
+## Follow-up recorded for v1
 
-- Close or explicitly de-scope every open P0/P1 milestone issue. Issue state, not locally present code, is the release record.
 - Exercise the chosen production ingress at the intended connection count and confirm immediate `ready`, unbuffered heartbeats, p95 delivery below one second, memory within its budget, and complete connection cleanup after churn.
-- Set both Maven and npm packages to `0.2.0` before creating the public `v0.2.0` tag; the release workflow intentionally rejects mismatched versions.
+- Freeze the supported API, compatibility matrix, and operational contract before v1.

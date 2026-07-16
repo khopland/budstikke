@@ -1,6 +1,6 @@
 {
   "name": "@khopland/sse-query-bridge-tanstack",
-  "version": "0.2.0",
+  "version": "0.3.0-dev.0",
   "description": "TanStack Query invalidation adapter for SSE Query Bridge.",
   "type": "module",
   "sideEffects": false,
@@ -33,7 +33,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "pnpm --dir ../.. build"
+    "prepublishOnly": "corepack pnpm --dir ../.. build"
   },
   "peerDependencies": {
     "@khopland/sse-query-bridge": "workspace:*",

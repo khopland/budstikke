@@ -4,7 +4,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.khopland.ssequerybridge</groupId>
     <artifactId>sse-query-bridge</artifactId>
-    <version>0.2.0</version>
+    <version>0.3.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>SSE Query Bridge</name>
     <description>Bridge backend update events to frontend query invalidation over Server-Sent Events.</description>

@@ -13,17 +13,21 @@ function run(command, args, cwd = root) {
   return result.stdout;
 }
 
+function pnpm(args, cwd = root) {
+  return run("corepack", ["pnpm", ...args], cwd);
+}
+
 try {
   const tarballs = [];
   for (const name of packages) {
     const directory = join(root, "packages", name);
-    const { filename, files } = JSON.parse(run("pnpm", ["pack", "--json", "--pack-destination", temporary], directory));
+    const { filename, files } = JSON.parse(pnpm(["pack", "--json", "--pack-destination", temporary], directory));
     const unexpected = files.map(({ path }) => path).filter((path) =>
       path !== "package.json" && path !== "README.md" && path !== "LICENSE" && !path.startsWith("dist/"));
     if (unexpected.length) throw new Error(`${name} tarball contains unexpected files: ${unexpected.join(", ")}`);
     const tarball = resolve(filename);
-    run("pnpm", ["exec", "publint", "run", tarball, "--strict"]);
-    run("pnpm", ["exec", "attw", tarball, "--profile", "esm-only"]);
+    pnpm(["exec", "publint", "run", tarball, "--strict"]);
+    pnpm(["exec", "attw", tarball, "--profile", "esm-only"]);
     tarballs.push(tarball);
   }
 

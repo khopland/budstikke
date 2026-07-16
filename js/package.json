@@ -9,8 +9,8 @@
   "scripts": {
     "build": "tsdown --workspace",
     "check:packages": "node scripts/verify-packages.mjs",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "test": "corepack pnpm -r test",
+    "typecheck": "corepack pnpm -r typecheck"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

@@ -16,7 +16,7 @@ public interface InvalidationSubscriber {
 }
 ```
 
-The existing [Redis transport](../java/redis/src/main/java/io/github/khopland/ssequerybridge/redis/RedisPubSubTransport.java)
+The existing [Redis transport](../java/sse-query-bridge-redis/src/main/java/io/github/khopland/ssequerybridge/redis/RedisPubSubTransport.java)
 is the reference implementation.
 
 ## Required behavior

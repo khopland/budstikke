@@ -4,7 +4,7 @@
   <parent>
     <groupId>io.github.khopland.ssequerybridge</groupId>
     <artifactId>sse-query-bridge</artifactId>
-    <version>0.2.0</version>
+    <version>0.3.0-SNAPSHOT</version>
     <relativePath>../../../java/pom.xml</relativePath>
   </parent>
   <artifactId>sse-query-bridge-in-memory-example-backend</artifactId>

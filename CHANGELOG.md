@@ -4,6 +4,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+
+- Exact-topic fan-out as a reusable core primitive and guidance for custom transport connectors.
+- Redis and in-memory runnable examples.
+- Configurable Redis Pub/Sub inbound message-size limit.
+
+### Changed
+
+- Main now targets the 0.3.0 development line.
+- SSE connection admission is atomic and failed startup releases its resources.
+- Event-size limits use the serialized UTF-8 payload rather than a character estimate.
+- Protocol validation rejects unsafe SSE IDs and impossible calendar timestamps consistently.
+- Snapshot package versions are derived from the current package version.
+
 ## 0.2.0 - 2026-07-13
 
 ### Added
