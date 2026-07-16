@@ -6,6 +6,9 @@ import { spawnSync } from "node:child_process";
 const root = resolve(import.meta.dirname, "..");
 const packages = ["core", "tanstack-query"];
 const temporary = await mkdtemp(join(tmpdir(), "sse-query-bridge-pack-"));
+const packDestination = process.env.SSE_QUERY_BRIDGE_PACK_DIR
+  ? resolve(process.env.SSE_QUERY_BRIDGE_PACK_DIR)
+  : temporary;
 
 function run(command, args, cwd = root) {
   const result = spawnSync(command, args, { cwd, encoding: "utf8", stdio: "pipe" });
@@ -18,10 +21,11 @@ function pnpm(args, cwd = root) {
 }
 
 try {
+  await mkdir(packDestination, { recursive: true });
   const tarballs = [];
   for (const name of packages) {
     const directory = join(root, "packages", name);
-    const { filename, files } = JSON.parse(pnpm(["pack", "--json", "--pack-destination", temporary], directory));
+    const { filename, files } = JSON.parse(pnpm(["pack", "--json", "--pack-destination", packDestination], directory));
     const unexpected = files.map(({ path }) => path).filter((path) =>
       path !== "package.json" && path !== "README.md" && path !== "LICENSE" && !path.startsWith("dist/"));
     if (unexpected.length) throw new Error(`${name} tarball contains unexpected files: ${unexpected.join(", ")}`);

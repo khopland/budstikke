@@ -27,14 +27,25 @@ jobs:
           cache-dependency-path: js/pnpm-lock.yaml
       - run: corepack enable
       - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release clean install -Dgpg.skip=true
-      - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test && pnpm check:packages
+      - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test
         working-directory: js
-      - run: pnpm --filter './packages/**' -r pack --pack-destination "$GITHUB_WORKSPACE/release-candidate/npm"
+      - name: Verify and stage npm packages
+        run: pnpm check:packages
         working-directory: js
+        env:
+          SSE_QUERY_BRIDGE_PACK_DIR: ${{ github.workspace }}/release-candidate/npm
       - name: Stage file-based Maven repository
         run: |
           mkdir -p release-candidate/maven/io/github/khopland
           cp -R ~/.m2/repository/io/github/khopland/ssequerybridge release-candidate/maven/io/github/khopland/
+      - name: Verify staged Maven artifacts in a clean consumer
+        run: |
+          BRIDGE_VERSION="$(./mvnw -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)"
+          ./mvnw --batch-mode --no-transfer-progress -f release-consumer/java/pom.xml \
+            -Dmaven.repo.local="$RUNNER_TEMP/sse-query-bridge-consumer-m2" \
+            -Dcandidate.repository="file://$GITHUB_WORKSPACE/release-candidate/maven" \
+            -Dsse-query-bridge.version="$BRIDGE_VERSION" \
+            verify
       - uses: actions/upload-artifact@v4
         with:
           name: release-candidate-${{ github.sha }}
