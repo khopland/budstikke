@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class SseQueryBridgeAutoConfigurationTest {
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(SseQueryBridgeAutoConfiguration.class));
+        .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class, SseQueryBridgeAutoConfiguration.class));
 
     @Test void configuresOverrideableMvcBridge() {
         runner.run(context -> assertThat(context).hasSingleBean(InvalidationPublisher.class)
