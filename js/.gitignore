@@ -1,3 +1,5 @@
 node_modules/
 packages/*/dist/
 packages/*/temp/
+playwright-report/
+test-results/
