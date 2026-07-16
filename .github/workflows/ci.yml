@@ -44,6 +44,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm check:api
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm check:packages
