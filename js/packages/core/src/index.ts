@@ -18,6 +18,7 @@ export interface BridgeClientOptions {
   url?: string;
   topicsParameter?: string;
   eventSourceFactory?: (url: string) => EventSourceLike;
+  /** Reports transport, protocol-validation, and isolated application-listener failures. */
   onError?: (error: unknown) => void;
 }
 
@@ -73,16 +74,19 @@ export class SseQueryBridgeClient {
     } };
   }
 
+  /** Listener failures are reported through `onError` and isolated. */
   subscribeEvents(listener: BridgeEventListener): () => void {
     this.#eventListeners.add(listener);
     return () => this.#eventListeners.delete(listener);
   }
 
+  /** Listener failures are reported through `onError` and isolated. */
   subscribeResync(listener: ResyncListener): () => void {
     this.#resyncListeners.add(listener);
     return () => this.#resyncListeners.delete(listener);
   }
 
+  /** Listener failures are reported through `onError` and isolated. */
   subscribeState(listener: (state: ConnectionState) => void): () => void {
     this.#stateListeners.add(listener);
     return () => this.#stateListeners.delete(listener);
@@ -134,7 +138,7 @@ export class SseQueryBridgeClient {
     try {
       const value = JSON.parse(message.data) as unknown;
       if (!isRecord(value) || value.version !== 1) throw new TypeError("Invalid ready event");
-      for (const listener of this.#resyncListeners) listener(this.topics);
+      this.#notify(this.#resyncListeners, this.topics);
     } catch (error) {
       this.#options.onError?.(error);
     }
@@ -144,7 +148,7 @@ export class SseQueryBridgeClient {
     try {
       const value = JSON.parse(message.data) as unknown;
       if (!isBridgeEvent(value) || message.lastEventId !== value.id) throw new TypeError("Invalid invalidate event");
-      for (const listener of this.#eventListeners) listener(value);
+      this.#notify(this.#eventListeners, value);
     } catch (error) {
       this.#options.onError?.(error);
     }
@@ -153,7 +157,17 @@ export class SseQueryBridgeClient {
   #setState(state: ConnectionState): void {
     if (state === this.#state) return;
     this.#state = state;
-    for (const listener of this.#stateListeners) listener(state);
+    this.#notify(this.#stateListeners, state);
+  }
+
+  #notify<T>(listeners: Set<(value: T) => void>, value: T): void {
+    for (const listener of listeners) {
+      try {
+        listener(value);
+      } catch (error) {
+        this.#options.onError?.(error);
+      }
+    }
   }
 }
 

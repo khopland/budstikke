@@ -94,6 +94,35 @@ describe("SseQueryBridgeClient", () => {
     expect(events).not.toHaveBeenCalled();
   });
 
+  it("isolates event, resync, and state listener failures", async () => {
+    let source!: FakeSource;
+    const errors = vi.fn();
+    const eventFailure = new Error("event listener failed");
+    const resyncFailure = new Error("resync listener failed");
+    const stateFailure = new Error("state listener failed");
+    const event = vi.fn();
+    const resync = vi.fn();
+    const state = vi.fn();
+    const client = new SseQueryBridgeClient({ onError: errors, eventSourceFactory: () => (source = new FakeSource()) });
+    client.subscribeEvents(() => { throw eventFailure; });
+    client.subscribeEvents(event);
+    client.subscribeResync(() => { throw resyncFailure; });
+    client.subscribeResync(resync);
+    client.registerTopics(["orders"]);
+    await vi.waitFor(() => expect(source).toBeDefined());
+
+    source.emit("ready", '{"version":1}');
+    source.emit("invalidate", '{"version":1,"id":"1","topic":"orders","occurredAt":"2026-01-01T00:00:00Z"}', "1");
+    client.subscribeState(() => { throw stateFailure; });
+    client.subscribeState(state);
+    expect(() => source.emit("open")).not.toThrow();
+
+    expect(resync).toHaveBeenCalledWith(["orders"]);
+    expect(event).toHaveBeenCalledWith({ version: 1, id: "1", topic: "orders", occurredAt: "2026-01-01T00:00:00Z" });
+    expect(state).toHaveBeenCalledWith("open");
+    expect(errors.mock.calls).toEqual([[resyncFailure], [eventFailure], [stateFailure]]);
+  });
+
   it("closes idempotently and stale registrations cannot reopen it", async () => {
     const sources: FakeSource[] = [];
     const client = new SseQueryBridgeClient({ eventSourceFactory: () => { const source = new FakeSource(); sources.push(source); return source; } });

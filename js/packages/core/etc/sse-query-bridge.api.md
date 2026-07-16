@@ -8,7 +8,6 @@
 export interface BridgeClientOptions {
     // (undocumented)
     eventSourceFactory?: (url: string) => EventSourceLike;
-    // (undocumented)
     onError?: (error: unknown) => void;
     // (undocumented)
     topicsParameter?: string;
@@ -54,11 +53,8 @@ export class SseQueryBridgeClient {
     registerTopics(topics: Iterable<string>): TopicRegistration;
     // (undocumented)
     get state(): ConnectionState;
-    // (undocumented)
     subscribeEvents(listener: BridgeEventListener): () => void;
-    // (undocumented)
     subscribeResync(listener: ResyncListener): () => void;
-    // (undocumented)
     subscribeState(listener: (state: ConnectionState) => void): () => void;
     // (undocumented)
     get topics(): readonly string[];
