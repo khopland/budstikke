@@ -28,6 +28,7 @@ public class RedisSseQueryBridgeAutoConfiguration {
             ObjectMapper objectMapper,
             RedisSseQueryBridgeProperties properties,
             ObjectProvider<MeterRegistry> registry) {
-        return new RedisPubSubTransport(redis, objectMapper, properties.validatedChannel(), new RedisBridgeMetrics(registry.getIfAvailable()));
+        return new RedisPubSubTransport(redis, objectMapper, properties.validatedChannel(),
+                properties.getMaxMessageBytes(), new RedisBridgeMetrics(registry.getIfAvailable()));
     }
 }

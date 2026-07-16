@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("sse-query-bridge.redis")
 public class RedisSseQueryBridgeProperties {
     private String channel = "sse-query-bridge:invalidations";
+    private int maxMessageBytes = 4_096;
 
     public String getChannel() { return channel; }
     public void setChannel(String channel) {
@@ -16,5 +17,11 @@ public class RedisSseQueryBridgeProperties {
     String validatedChannel() {
         if (channel == null || channel.isBlank()) throw new IllegalArgumentException("sse-query-bridge.redis.channel must not be blank");
         return channel;
+    }
+
+    public int getMaxMessageBytes() { return maxMessageBytes; }
+    public void setMaxMessageBytes(int maxMessageBytes) {
+        if (maxMessageBytes < 1) throw new IllegalArgumentException("sse-query-bridge.redis.max-message-bytes must be positive");
+        this.maxMessageBytes = maxMessageBytes;
     }
 }

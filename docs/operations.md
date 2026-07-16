@@ -1,7 +1,8 @@
 # Operations
 
 The starter defaults to a 30-minute connection timeout, 15-second heartbeats, 1,000 connections,
-64 topics per connection, a 64-event client queue, and 4096-byte request-target and event limits.
+64 topics per connection, a 64-event client queue, and 4096-byte request-target, serialized JSON
+event-data, and Redis message limits.
 Configure these under `sse-query-bridge` for the capacity of the host application.
 
 ## Reverse proxy
@@ -29,6 +30,10 @@ Treat Redis loss as degraded invalidation, not source-data loss. Alert on subscr
 and publish failures, restore connectivity, and rely on ordinary HTTP reads plus client resync.
 Do not describe Redis Pub/Sub as a queue or replay log.
 
+Inbound Pub/Sub messages larger than `sse-query-bridge.redis.max-message-bytes` are dropped
+before JSON decoding; the default is 4096 bytes. Blank source IDs, missing events, malformed events,
+and unsupported protocol versions are also dropped and reported as transport failures.
+
 ## Graceful shutdown
 
 On shutdown, stop accepting streams, close existing SSE connections, unsubscribe transport
@@ -41,8 +46,7 @@ reach clients.
 Enforce connection, request-target, topic-count, event-size, and per-client queue limits. A slow
 client must be disconnected rather than allowed unbounded buffering. Monitor at least active
 connections, rejected subscriptions, subscriber failures, slow-client disconnects, invalid events,
-reconnects, Redis state, and publish failures. Metric names remain experimental until the first
-release.
+reconnects, Redis state, and publish failures. Metric names remain experimental until v1.
 
 Event IDs and timestamps are diagnostic only. They do not establish global ordering or a replay
 cursor.

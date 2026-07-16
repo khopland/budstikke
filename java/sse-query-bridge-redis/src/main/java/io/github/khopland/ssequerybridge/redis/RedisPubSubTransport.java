@@ -33,6 +33,7 @@ public final class RedisPubSubTransport
     private final StringRedisTemplate redis;
     private final ObjectMapper objectMapper;
     private final String channel;
+    private final int maxMessageBytes;
     private final String instanceId = UUID.randomUUID().toString();
     private final RedisMessageListenerContainer listener;
     private final ExactTopicFanout fanout;
@@ -41,13 +42,16 @@ public final class RedisPubSubTransport
     private volatile State state = State.CONNECTING;
 
     public RedisPubSubTransport(StringRedisTemplate redis, ObjectMapper objectMapper, String channel) {
-        this(redis, objectMapper, channel, RedisBridgeMetrics.NONE);
+        this(redis, objectMapper, channel, 4_096, RedisBridgeMetrics.NONE);
     }
 
-    RedisPubSubTransport(StringRedisTemplate redis, ObjectMapper objectMapper, String channel, RedisBridgeMetrics metrics) {
+    RedisPubSubTransport(StringRedisTemplate redis, ObjectMapper objectMapper, String channel,
+                         int maxMessageBytes, RedisBridgeMetrics metrics) {
         this.redis = Objects.requireNonNull(redis, "redis");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
         this.channel = Objects.requireNonNull(channel, "channel");
+        if (maxMessageBytes < 1) throw new IllegalArgumentException("maxMessageBytes must be positive");
+        this.maxMessageBytes = maxMessageBytes;
         this.metrics = metrics;
         this.fanout = new ExactTopicFanout(this::subscriberFailed);
         if (channel.isBlank()) throw new IllegalArgumentException("channel must not be blank");
@@ -92,7 +96,12 @@ public final class RedisPubSubTransport
     @Override
     public void onMessage(Message message, byte[] pattern) {
         try {
-            Envelope envelope = objectMapper.readValue(message.getBody(), Envelope.class);
+            byte[] body = Objects.requireNonNull(message.getBody(), "Redis message body");
+            if (body.length > maxMessageBytes) throw new IllegalArgumentException("Redis message exceeds configured size limit");
+            Envelope envelope = objectMapper.readValue(body, Envelope.class);
+            if (envelope.source() == null || envelope.source().isBlank())
+                throw new IllegalArgumentException("Redis message source must not be blank");
+            Objects.requireNonNull(envelope.event(), "Redis message event");
             setState(State.UP);
             if (!instanceId.equals(envelope.source())) fanout.publish(envelope.event());
         } catch (RuntimeException failure) {

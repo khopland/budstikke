@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.ObjectMapper;
 
 @RestController
 public final class SseUpdateController {
@@ -41,6 +42,7 @@ public final class SseUpdateController {
     private final SseQueryBridgeProperties properties;
     private final TopicAccessPolicy topicAccessPolicy;
     private final BridgeMetrics metrics;
+    private final ObjectMapper objectMapper;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         var thread = new Thread(r, "sse-query-bridge-heartbeats"); thread.setDaemon(true); return thread;
     });
@@ -48,15 +50,16 @@ public final class SseUpdateController {
 
     public SseUpdateController(InvalidationSubscriber subscriber, SseQueryBridgeProperties properties,
                                TopicAccessPolicy topicAccessPolicy) {
-        this(subscriber, properties, topicAccessPolicy, BridgeMetrics.NONE);
+        this(subscriber, properties, topicAccessPolicy, BridgeMetrics.NONE, new ObjectMapper());
     }
 
     SseUpdateController(InvalidationSubscriber subscriber, SseQueryBridgeProperties properties,
-                        TopicAccessPolicy topicAccessPolicy, BridgeMetrics metrics) {
+                        TopicAccessPolicy topicAccessPolicy, BridgeMetrics metrics, ObjectMapper objectMapper) {
         this.subscriber = subscriber;
         this.properties = properties;
         this.topicAccessPolicy = topicAccessPolicy;
         this.metrics = metrics;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping(path = "${sse-query-bridge.endpoint:/sse-query-bridge/events}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -69,13 +72,19 @@ public final class SseUpdateController {
             metrics.authorizationDenied();
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Topic subscription is not allowed");
         }
-        if (connections.size() >= properties.getMaxConnections())
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Too many active SSE connections");
-
         var connection = new Connection(new SseEmitter(properties.getConnectionTimeout().toMillis()));
-        connections.add(connection);
+        synchronized (connections) {
+            if (connections.size() >= properties.getMaxConnections())
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Too many active SSE connections");
+            connections.add(connection);
+        }
         metrics.opened();
-        connection.start(exactTopics);
+        try {
+            connection.start(exactTopics);
+        } catch (RuntimeException | Error failure) {
+            connection.close();
+            throw failure;
+        }
         return ResponseEntity.ok()
             .cacheControl(org.springframework.http.CacheControl.noStore())
             .header("X-Accel-Buffering", "no")
@@ -129,9 +138,14 @@ public final class SseUpdateController {
         }
 
         private void invalidate(InvalidationEvent event) {
-            var wire = new WireEvent(event.version(), event.id(), event.topic(), event.occurredAt().toString());
-            if (wire.estimatedBytes() > properties.getMaxEventBytes()) { fail(new IOException("Event exceeds configured size limit")); return; }
-            enqueue(SseEmitter.event().id(event.id()).name("invalidate").data(wire));
+            try {
+                var wire = new WireEvent(event.version(), event.id(), event.topic(), event.occurredAt().toString());
+                byte[] data = objectMapper.writeValueAsBytes(wire);
+                if (data.length > properties.getMaxEventBytes()) { fail(new IOException("Event exceeds configured size limit")); return; }
+                enqueue(SseEmitter.event().id(event.id()).name("invalidate").data(new String(data, StandardCharsets.UTF_8)));
+            } catch (RuntimeException failure) {
+                fail(failure);
+            }
         }
 
         private void enqueue(SseEmitter.SseEventBuilder event) {
@@ -163,13 +177,11 @@ public final class SseUpdateController {
             if (heartbeat != null) heartbeat.cancel(false);
             if (worker != null) worker.interrupt();
             queue.clear();
-            connections.remove(this);
+            synchronized (connections) { connections.remove(this); }
             metrics.closed();
         }
     }
 
     private record ReadyEvent(int version) {}
-    private record WireEvent(int version, String id, String topic, String occurredAt) {
-        private int estimatedBytes() { return id.length() + topic.length() + occurredAt.length() + 64; }
-    }
+    private record WireEvent(int version, String id, String topic, String occurredAt) { }
 }

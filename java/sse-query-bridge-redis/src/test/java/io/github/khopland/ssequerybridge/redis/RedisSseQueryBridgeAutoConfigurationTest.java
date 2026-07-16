@@ -18,7 +18,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 class RedisSseQueryBridgeAutoConfigurationTest {
 
@@ -31,13 +33,15 @@ class RedisSseQueryBridgeAutoConfigurationTest {
         runner.withUserConfiguration(RedisTemplateDependency.class)
                 .withPropertyValues(
                         "sse-query-bridge.provider=redis",
-                        "sse-query-bridge.redis.channel=test-invalidations")
+                        "sse-query-bridge.redis.channel=test-invalidations",
+                        "sse-query-bridge.redis.max-message-bytes=256")
                 .run(context -> {
                     assertThat(context).hasSingleBean(RedisPubSubTransport.class);
                     assertThat(context).hasSingleBean(InvalidationPublisher.class);
                     assertThat(context).hasSingleBean(InvalidationSubscriber.class);
                     RedisSseQueryBridgeProperties properties = context.getBean(RedisSseQueryBridgeProperties.class);
                     assertThat(properties.getChannel()).isEqualTo("test-invalidations");
+                    assertThat(properties.getMaxMessageBytes()).isEqualTo(256);
                 });
     }
 
@@ -77,6 +81,41 @@ class RedisSseQueryBridgeAutoConfigurationTest {
                             .counter("sse.query.bridge.subscriber.failures").count()).isEqualTo(1);
                 });
     }
+
+    @Test
+    void dropsInvalidAndOversizedMessagesAndContinues() {
+        runner.withUserConfiguration(RedisTemplateDependency.class)
+                .withPropertyValues(
+                        "sse-query-bridge.provider=redis",
+                        "sse-query-bridge.redis.max-message-bytes=256")
+                .run(context -> {
+                    var transport = context.getBean(RedisPubSubTransport.class);
+                    var mapper = context.getBean(ObjectMapper.class);
+                    var received = new AtomicInteger();
+                    transport.subscribe(Set.of("orders"), event -> received.incrementAndGet());
+                    transport.onChannelSubscribed(new byte[0], 1);
+
+                    transport.onMessage(message(new byte[257]), null);
+                    assertThat(received).hasValue(0);
+                    assertThat(transport.state()).isEqualTo(RedisPubSubTransport.State.DEGRADED);
+
+                    var event = new InvalidationEvent(1, "event-1", "orders", Instant.EPOCH);
+                    transport.onMessage(message(mapper.writeValueAsBytes(new TestEnvelope(" ", event))), null);
+                    assertThat(received).hasValue(0);
+
+                    transport.onMessage(message(mapper.writeValueAsBytes(new TestEnvelope("other-instance", event))), null);
+                    assertThat(received).hasValue(1);
+                    assertThat(transport.state()).isEqualTo(RedisPubSubTransport.State.UP);
+                });
+    }
+
+    private static Message message(byte[] body) {
+        var message = mock(Message.class);
+        when(message.getBody()).thenReturn(body);
+        return message;
+    }
+
+    private record TestEnvelope(String source, InvalidationEvent event) { }
 
     @Configuration(proxyBeanMethods = false)
     static class RedisTemplateDependency {

@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfiguration
 @ConditionalOnClass(SseEmitter.class)
@@ -39,8 +40,9 @@ public class SseQueryBridgeAutoConfiguration {
     TopicAccessPolicy topicAccessPolicy() { return (principal, topics) -> true; }
     @Bean @ConditionalOnMissingBean
     SseUpdateController sseUpdateController(InvalidationSubscriber subscriber, SseQueryBridgeProperties properties,
-                                            TopicAccessPolicy topicAccessPolicy, BridgeMetrics metrics) {
-        return new SseUpdateController(subscriber, properties, topicAccessPolicy, metrics);
+                                            TopicAccessPolicy topicAccessPolicy, BridgeMetrics metrics,
+                                            ObjectMapper objectMapper) {
+        return new SseUpdateController(subscriber, properties, topicAccessPolicy, metrics, objectMapper);
     }
 
     private record MemoryFanout(ExactTopicFanout value) implements AutoCloseable {
