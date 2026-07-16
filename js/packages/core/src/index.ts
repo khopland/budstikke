@@ -163,9 +163,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isBridgeEvent(value: unknown): value is BridgeEvent {
   if (!isRecord(value)) return false;
-  return value.version === 1 && typeof value.id === "string" && value.id.length > 0 && value.id.length <= 128
+  return value.version === 1 && typeof value.id === "string" && isValidId(value.id)
     && typeof value.topic === "string" && TOPIC.test(value.topic)
-    && typeof value.occurredAt === "string" && INSTANT.test(value.occurredAt) && !Number.isNaN(Date.parse(value.occurredAt));
+    && typeof value.occurredAt === "string" && isValidInstant(value.occurredAt);
+}
+
+function isValidId(id: string): boolean {
+  return id.length <= 128 && id.trim().length > 0 && !/[\r\n\0]/.test(id);
+}
+
+function isValidInstant(value: string): boolean {
+  const match = INSTANT.exec(value);
+  if (!match) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime())
+    && date.getUTCFullYear() === Number(value.slice(0, 4))
+    && date.getUTCMonth() + 1 === Number(value.slice(5, 7))
+    && date.getUTCDate() === Number(value.slice(8, 10))
+    && date.getUTCHours() === Number(value.slice(11, 13))
+    && date.getUTCMinutes() === Number(value.slice(14, 16))
+    && date.getUTCSeconds() === Number(value.slice(17, 19));
 }
 
 function validateTopic(topic: string): string {

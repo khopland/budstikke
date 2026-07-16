@@ -11,16 +11,22 @@ public record InvalidationEvent(int version, String id, String topic, Instant oc
 
     public InvalidationEvent {
         if (version != VERSION) throw new IllegalArgumentException("Unsupported protocol version: " + version);
-        if (Objects.requireNonNull(id, "id").isBlank() || id.length() > 128) {
-            throw new IllegalArgumentException("id must contain 1 to 128 non-blank characters");
+        if (!isValidId(Objects.requireNonNull(id, "id"))) {
+            throw new IllegalArgumentException("id must contain 1 to 128 non-blank characters without CR, LF, or NUL");
         }
         if (!isValidTopic(Objects.requireNonNull(topic, "topic"))) {
             throw new IllegalArgumentException("topic does not match the protocol grammar");
         }
-        Objects.requireNonNull(occurredAt, "occurredAt");
+        int year = Objects.requireNonNull(occurredAt, "occurredAt").atOffset(java.time.ZoneOffset.UTC).getYear();
+        if (year < 0 || year > 9_999) throw new IllegalArgumentException("occurredAt must use a four-digit UTC year");
     }
 
     static boolean isValidTopic(String topic) {
         return topic != null && TOPIC.matcher(topic).matches();
+    }
+
+    private static boolean isValidId(String id) {
+        return !id.isBlank() && id.length() <= 128
+                && id.indexOf('\r') < 0 && id.indexOf('\n') < 0 && id.indexOf('\0') < 0;
     }
 }

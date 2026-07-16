@@ -45,9 +45,22 @@
       "name": "blank-id",
       "targets": ["java-event", "browser-client"],
       "event": "invalidate",
+      "lastEventId": " ",
       "data": {
         "version": 1,
         "id": " ",
+        "topic": "orders",
+        "occurredAt": "2026-07-12T20:00:00Z"
+      }
+    },
+    {
+      "name": "line-break-id",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "lastEventId": "event-1\nevent-2",
+      "data": {
+        "version": 1,
+        "id": "event-1\nevent-2",
         "topic": "orders",
         "occurredAt": "2026-07-12T20:00:00Z"
       }
@@ -128,6 +141,30 @@
         "id": "event-1",
         "topic": "orders",
         "occurredAt": "yesterday"
+      }
+    },
+    {
+      "name": "invalid-calendar-date",
+      "targets": ["browser-client"],
+      "event": "invalidate",
+      "lastEventId": "event-1",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": "orders",
+        "occurredAt": "2026-02-30T20:00:00Z"
+      }
+    },
+    {
+      "name": "out-of-range-timestamp",
+      "targets": ["java-event", "browser-client"],
+      "event": "invalidate",
+      "lastEventId": "event-1",
+      "data": {
+        "version": 1,
+        "id": "event-1",
+        "topic": "orders",
+        "occurredAt": "+10000-01-01T00:00:00Z"
       }
     }
   ],
