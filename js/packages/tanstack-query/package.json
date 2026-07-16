@@ -31,9 +31,11 @@
     "LICENSE"
   ],
   "scripts": {
+    "check:api": "api-extractor run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "corepack pnpm --dir ../.. build"
+    "prepublishOnly": "corepack pnpm --dir ../.. build",
+    "update:api": "api-extractor run --local"
   },
   "peerDependencies": {
     "@khopland/sse-query-bridge": "workspace:*",
