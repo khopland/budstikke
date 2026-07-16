@@ -39,9 +39,9 @@ Fields:
 | Field | Contract |
 | --- | --- |
 | `version` | Integer protocol version. Version 1 clients reject other values. |
-| `id` | Non-blank opaque identifier, at most 128 characters. It supports diagnostics and duplicate tolerance; it is not a replay cursor. The JSON value and SSE `id` must match. |
+| `id` | Non-blank opaque identifier, at most 128 characters, containing no CR, LF, or NUL. It supports diagnostics and duplicate tolerance; it is not a replay cursor. The JSON value and SSE `id` must match. |
 | `topic` | Exact, case-sensitive topic matching the grammar below. |
-| `occurredAt` | UTC RFC 3339 instant produced by the publishing application. It is diagnostic metadata, not an ordering guarantee. |
+| `occurredAt` | UTC RFC 3339 instant with a four-digit year, produced by the publishing application. It is diagnostic metadata, not an ordering guarantee. |
 
 Unknown fields may be ignored. Missing, wrongly typed, or unsupported-version fields make the event invalid; invalid events are reported through the client error callback and never delivered to application listeners.
 
