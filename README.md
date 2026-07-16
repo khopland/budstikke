@@ -4,8 +4,8 @@ SSE Query Bridge connects backend changes to frontend cache invalidation over Se
 (SSE). HTTP queries remain the source of truth; bridge events only say which exact topic may be
 stale.
 
-> **Status:** experimental pre-v0.1. APIs, coordinates, and configuration may change before the
-> first release. The implementation is in progress and packages are not ready for production use.
+> **Status:** v0.2.0 is the latest experimental release. The project is working toward a stable
+> v1; APIs and configuration may still change before then.
 
 The [version 1 protocol](docs/protocol-v1.md) specifies best-effort live delivery. Events can be
 lost or duplicated, there is no replay, and clients resynchronize active query mappings after every
@@ -18,7 +18,7 @@ connection or reconnection.
 - [Custom connectors](docs/custom-connectors.md) — add a JMS, Kafka, or other backend transport
 - [Security](SECURITY.md) — deployment requirements and vulnerability reporting
 - [Operations](docs/operations.md) — proxies, Redis failure, shutdown, and monitoring
-- [Compatibility](docs/compatibility.md) — planned v0.1 runtime support
+- [Compatibility](docs/compatibility.md) — current experimental runtime support
 - [Contributing](CONTRIBUTING.md) — local checks and change rules
 
 ## Repository layout
@@ -48,5 +48,5 @@ corepack pnpm typecheck
 corepack pnpm test
 ```
 
-See the [quickstart](docs/quickstart.md) for both runnable examples. The project is licensed under
-[Apache-2.0](LICENSE); publication still waits for the remaining release gates.
+See the [quickstart](docs/quickstart.md) for installation and both runnable examples. The project is
+licensed under [Apache-2.0](LICENSE).

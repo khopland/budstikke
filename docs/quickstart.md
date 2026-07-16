@@ -1,7 +1,27 @@
 # Quickstart
 
-> The v0.1 API is experimental and not yet released. These steps validate a checkout and run the
-> example against workspace sources.
+> The v0.2 API is released but remains experimental. These steps validate a checkout and run the
+> examples against workspace sources.
+
+## Install the latest experimental release
+
+Add the Spring MVC starter from Maven Central:
+
+```xml
+<dependency>
+  <groupId>io.github.khopland.ssequerybridge</groupId>
+  <artifactId>sse-query-bridge-spring-boot-starter</artifactId>
+  <version>0.2.0</version>
+</dependency>
+```
+
+For multi-instance delivery, also add `sse-query-bridge-redis` at the same version. Install the
+browser client and TanStack Query adapter from npm:
+
+```bash
+pnpm add @khopland/sse-query-bridge@0.2.0 \
+  @khopland/sse-query-bridge-tanstack@0.2.0
+```
 
 ## Validate a fresh checkout
 
@@ -35,7 +55,7 @@ Open <http://localhost:5173>. Switch between the backend instances with the sele
 toggle a todo. Redis fans the invalidation out to both servers and the selected server's SSE
 connection causes the `["todos"]` query to refetch. Press Ctrl-C to stop the apps and Redis.
 
-## v0.1 integration shape
+## Current integration shape
 
 The Spring application will publish an exact topic after its source-of-truth transaction commits:
 

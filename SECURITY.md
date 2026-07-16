@@ -2,7 +2,8 @@
 
 ## Supported versions
 
-No production-supported version exists yet. The repository is an experimental pre-v0.1 project.
+The latest 0.x release receives security fixes while the project works toward v1. The 0.x API is
+still experimental and does not yet carry a long-term compatibility promise.
 
 ## Report a vulnerability
 
