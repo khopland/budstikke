@@ -1,6 +1,8 @@
 # Contributing
 
 SSE Query Bridge is experimental. Discuss large API or protocol changes in an issue before coding.
+Use JDK 21 and Node.js 22.18 or newer; the Maven wrapper and `packageManager` field pin Maven and
+pnpm.
 
 ## Local checks
 
@@ -16,6 +18,7 @@ corepack pnpm check:api
 corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm check:packages
+corepack pnpm check:docs
 ```
 
 The real-browser integration test needs the local Java artifacts and Playwright browsers:
