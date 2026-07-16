@@ -18,6 +18,15 @@ corepack pnpm test
 corepack pnpm check:packages
 ```
 
+The real-browser integration test needs the local Java artifacts and Playwright browsers:
+
+```bash
+./mvnw --batch-mode --no-transfer-progress -f java/pom.xml install -DskipTests
+cd js
+corepack pnpm exec playwright install chromium firefox
+corepack pnpm test:browser
+```
+
 Keep changes small and add the narrowest test that proves behavior. Java and TypeScript protocol
 tests must share `protocol/fixtures/v1.json`; do not create language-specific fixture copies.
 

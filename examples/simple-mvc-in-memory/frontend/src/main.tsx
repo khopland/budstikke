@@ -13,6 +13,8 @@ const bridge = createTanStackBridge(events, queryClient);
 
 function TodoPage() {
   const [title, setTitle] = useState("");
+  const [connectionState, setConnectionState] = useState(events.state);
+  useEffect(() => events.subscribeState(setConnectionState), []);
   useEffect(() => {
     const registration = bridge.register({ topic: "todos", queryKey: ["todos"] });
     return () => registration.dispose();
@@ -51,6 +53,7 @@ function TodoPage() {
     <h1>SSE Query Bridge</h1>
     <p className="intro">Open this page in two tabs. A mutation in either tab publishes a
       <code>todos</code> invalidation, and both TanStack Query caches refetch automatically.</p>
+    <p aria-live="polite">Live updates: {connectionState}</p>
     <form onSubmit={(event) => { event.preventDefault(); if (title.trim()) add.mutate(title); }}>
       <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a todo" />
       <button disabled={add.isPending}>Add</button>
@@ -68,4 +71,3 @@ function TodoPage() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode><QueryClientProvider client={queryClient}><TodoPage /></QueryClientProvider></StrictMode>,
 );
-

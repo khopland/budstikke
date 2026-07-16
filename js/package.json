@@ -10,13 +10,15 @@
     "build": "tsdown --workspace",
     "check:api": "corepack pnpm --filter './packages/*' check:api",
     "check:packages": "node scripts/verify-packages.mjs",
+    "test:browser": "playwright test",
     "test": "corepack pnpm -r test",
-    "typecheck": "corepack pnpm -r typecheck",
+    "typecheck": "tsc -p tsconfig.json --noEmit && corepack pnpm -r typecheck",
     "update:api": "corepack pnpm --filter './packages/*' update:api"
   },
   "devDependencies": {
     "@microsoft/api-extractor": "7.58.9",
     "@arethetypeswrong/cli": "^0.18.5",
+    "@playwright/test": "1.61.1",
     "@types/node": "catalog:",
     "publint": "^0.3.21",
     "tsdown": "^0.22.5",
