@@ -7,6 +7,7 @@ handled by `LiveHub`, so a bus is small. Implement one interface from `budstikke
 public interface LiveBus {
     void publish(Set<String> tags);
     Subscription subscribe(Consumer<Set<String>> listener);
+    default Subscription subscribeGaps(Runnable listener) { return () -> {}; }  // optional
 }
 ```
 
@@ -24,6 +25,10 @@ is the reference implementation.
 - **Best effort.** Losing or duplicating a set is allowed. Delivering a set before it was published
   is not. Do not add acknowledgements or replay: old invalidations replayed after downtime are
   harmless but pointless, because clients that reconnect are caught up or refetch.
+- **Report gaps.** If the bus can tell it may have missed sets, such as after a reconnect or when
+  a consumer fell behind and skipped records, implement `subscribeGaps` and call the listeners.
+  `LiveHub` then treats every subscribed tag as stale. Reporting a gap too often costs refetches;
+  never reporting one leaves stale data until the next refetch.
 - **Robust listener.** Drop and report malformed or oversized messages without stopping the
   consumer. Validate tags with `Tags.isValid`.
 
@@ -85,5 +90,6 @@ name; it selects only the buses shipped here (`memory`, `redis`).
 
 1. Two bus instances exchange one set, and each delivers it exactly once.
 2. The publishing node delivers locally during a broker outage, and cross-node delivery recovers.
+   If the bus reports gaps, a reconnect reports one.
 3. Malformed, oversized and invalid-tag messages are dropped without stopping later delivery.
 4. A closed subscription receives nothing more; closing the bus releases broker resources.

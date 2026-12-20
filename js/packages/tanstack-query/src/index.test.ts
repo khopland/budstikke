@@ -1,14 +1,19 @@
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import type { InvalidateListener, Live, LiveToken } from "@khopland/budstikke";
+import type { InvalidateListener, Live, LiveToken, WatchOptions } from "@khopland/budstikke";
+import type { QueryKey } from "@tanstack/query-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLiveQueries, LiveHttpError } from "./index.js";
 
 function fakeLive() {
   const watched = new Map<string, number>();
+  const sinces: (number | undefined)[] = [];
   const listeners = new Set<InvalidateListener>();
+  let mark = 0;
   const live: Live = {
     state: "live",
-    watch(token: LiveToken) {
+    mark: () => ++mark,
+    watch(token: LiveToken, options?: WatchOptions) {
+      sinces.push(options?.since);
       watched.set(token.token, (watched.get(token.token) ?? 0) + 1);
       let active = true;
       return () => {
@@ -29,7 +34,12 @@ function fakeLive() {
     },
     close: () => {},
   };
-  return { live, watched, listeners };
+  return { live, watched, listeners, sinces };
+}
+
+/** Keeps a query observed, as a mounted component does, without refetching it. */
+function observe(queryClient: QueryClient, queryKey: QueryKey) {
+  return new QueryObserver(queryClient, { queryKey, enabled: false }).subscribe(() => {});
 }
 
 function response(body: unknown, headers: Record<string, string> = {}, status = 200) {
@@ -56,10 +66,10 @@ describe("createLiveQueries", () => {
   function setup() {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     clients.push(queryClient);
-    const { live, watched, listeners } = fakeLive();
+    const { live, watched, listeners, sinces } = fakeLive();
     const api = fakeApi();
     const liveQueries = createLiveQueries(live, queryClient, { fetch: api.fetch });
-    return { queryClient, live, watched, listeners, api, liveQueries };
+    return { queryClient, live, watched, listeners, sinces, api, liveQueries };
   }
 
   it("watches the token of each query's latest response and refetches on its tags", async () => {
@@ -90,10 +100,30 @@ describe("createLiveQueries", () => {
     expect(queryClient.getQueryState(["b"])?.isInvalidated).toBe(true);
   });
 
+  it("watches a token only while its query is observed, with the request's mark", async () => {
+    const { queryClient, watched, sinces, liveQueries } = setup();
+    await queryClient.fetchQuery(liveQueries.query(["a"], "/api/a"));
+    expect(watched.size).toBe(0);
+
+    const stop = observe(queryClient, ["a"]);
+    expect([...watched.keys()]).toEqual(["a#1"]);
+    expect(sinces).toEqual([undefined]); // an old response: the server must catch it up
+    stop();
+    expect(watched.size).toBe(0);
+
+    const again = observe(queryClient, ["a"]);
+    await queryClient.fetchQuery({ ...liveQueries.query(["a"], "/api/a"), staleTime: 0 });
+    expect([...watched.keys()]).toEqual(["a#2"]);
+    expect(sinces.at(-1)).toEqual(expect.any(Number)); // a refetch can reuse the open stream
+    again();
+  });
+
   it("releases tokens when queries leave the cache and on dispose", async () => {
     const { queryClient, watched, listeners, liveQueries } = setup();
     await queryClient.fetchQuery(liveQueries.query(["a"], "/api/a"));
     await queryClient.fetchQuery(liveQueries.query(["b"], "/api/b"));
+    observe(queryClient, ["a"]);
+    observe(queryClient, ["b"]);
     expect(watched.size).toBe(2);
 
     queryClient.removeQueries({ queryKey: ["a"] });
@@ -111,6 +141,7 @@ describe("createLiveQueries", () => {
     const queryFn = liveQueries.queryFn(async () =>
       response("x", live ? { "Live-Tags": "a", "Live-Token": "a#1" } : {}));
     await queryClient.fetchQuery({ queryKey: ["a"], queryFn });
+    observe(queryClient, ["a"]);
     expect(watched.size).toBe(1);
 
     live = false;
@@ -153,6 +184,7 @@ describe("createLiveQueries", () => {
       },
     });
     await Promise.resolve();
+    observe(queryClient, ["custom"]);
     expect([...watched.keys()]).toEqual(["c#1"]);
     live.invalidate(["custom"]);
     expect(queryClient.getQueryState(["custom"])?.isInvalidated).toBe(true);

@@ -42,6 +42,10 @@ A response whose handler read live data carries two headers:
 Clients use `Live-Tags` to index queries by tag and send `Live-Token` when subscribing. They must
 treat the token as opaque.
 
+A token is bound to one subject, so these responses must not be stored by shared caches. Send
+`Cache-Control: private` or `no-store` on them. A token served to the wrong user is rejected when
+it subscribes, so the query never becomes live.
+
 ## Mutation responses
 
 A response whose handler invalidated tags carries:
@@ -133,7 +137,28 @@ Because live delivery is registered before catch-up is computed, an invalidation
 catch-up result, delivered live, or both. Duplicates are harmless.
 
 The client does its part: after any unexpected loss of a ready stream, it sends **all** of its tokens
-as `fresh` on the next stream. Recent tokens are caught up precisely; tokens older than the horizon
+as `fresh` on the next stream.
+
+### Reusing a stream
+
+A client need not open a new stream for every new token. A token is already covered by the ready
+stream when both of these hold:
+
+- the stream became ready, with `rejected: 0`, before the client sent the request that returned the
+  token, and
+- the stream subscribes to every tag of the token.
+
+Every write that commits after that read reaches the stream, because the server registered those
+tags before the request arrived. The client still has to apply invalidations of those tags that
+arrived while the response was in flight to the query that now holds the token. It keeps the newest
+token and presents it, as `covered` or `fresh`, on its next stream. Most refetches return a token
+with the same tags, so they need no new stream.
+
+### Limits and refused requests
+
+A client must not send more than the server's limits. When its tokens do not fit, it keeps the most
+recently watched ones and reports the rest. A `400` or `413` response is not retried until the set
+of tokens changes, because sending the same request again cannot succeed. Recent tokens are caught up precisely; tokens older than the horizon
 are reported stale and their queries refetch. There is no separate "resync everything" signal.
 
 ## Stream events
@@ -163,7 +188,15 @@ Unknown fields are ignored. Clients ignore unknown event names.
 Nodes share invalidations over a broadcast bus. Every node receives every invalidation and matches it
 against its own streams, so the bus has a single channel and no per-tag subscriptions. Publishing
 happens after the writing transaction commits, so a refetch never reads the state from before the
-write. The bus is best effort: an invalidation lost on the bus is lost. Catch-up does not cover that.
+write. The bus is best effort, but a bus that knows it may have lost invalidations reports a **gap**.
+For example, the Redis bus reports one each time it subscribes again after a reconnect. On a gap, the
+node:
+
+1. forgets its catch-up history and moves its horizon to now, so tokens read before the gap are
+   stale when they subscribe; and
+2. sends every open stream an `invalidate` event with all of its tags.
+
+Losses the bus cannot detect are still lost until the affected queries refetch.
 
 ## Non-goals
 

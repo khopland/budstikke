@@ -17,12 +17,13 @@ export type InvalidateListener = (tags: readonly string[]) => void;
 export interface Live {
     close(): void;
     invalidate(tags: readonly string[]): void;
+    mark(): number;
     onInvalidate(listener: InvalidateListener): () => void;
     // (undocumented)
     onStateChange(listener: StateListener): () => void;
     // (undocumented)
     readonly state: LiveState;
-    watch(token: LiveToken): () => void;
+    watch(token: LiveToken, options?: WatchOptions): () => void;
 }
 
 // @public (undocumented)
@@ -31,6 +32,9 @@ export interface LiveOptions {
     fetch?: typeof fetch;
     headers?: () => Record<string, string>;
     heartbeatTimeoutMs?: number;
+    // (undocumented)
+    maxTagsPerStream?: number;
+    maxTokensPerStream?: number;
     onError?: (error: unknown) => void;
     reconnectDelayMs?: {
         readonly min: number;
@@ -65,6 +69,11 @@ export const TAGS_HEADER = "Live-Tags";
 
 // @public (undocumented)
 export const TOKEN_HEADER = "Live-Token";
+
+// @public
+export interface WatchOptions {
+    readonly since?: number;
+}
 
 // (No @packageDocumentation comment for this package)
 
