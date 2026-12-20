@@ -1,70 +1,78 @@
-# v0.2.0 release record
+# v1 release gate
 
-v0.2.0 was published on 2026-07-13. This file preserves the evidence used for that release; the
-current v1 work is tracked separately.
+This is the living go/no-go checklist for the first stable release. A checked item must point to
+durable evidence: a CI run, registry page, issue, report, or consumer commit. The old v0.2 release
+record remains available in Git history; its results do not approve a v1 candidate.
 
-Checked 2026-07-12 on macOS, Java 25 (compiling for Java 21), Node 22.23.1, and pnpm 11.11.0.
+## Hard blockers
 
-## Observed envelope
+- [ ] The source repository and issue tracker are public, and public consumers can privately report
+  vulnerabilities.
+- [ ] Every promised Java, Spring Boot, Node, TanStack Query, Redis, and browser row passes on the
+  exact release commit. Untested rows are removed from `docs/compatibility.md`.
+- [ ] A real-ingress test records immediate `ready` delivery, heartbeat behavior, p50/p95/p99
+  invalidation latency, heap/RSS, CPU, file descriptors, queue drops, reconnect churn, and cleanup
+  at the advertised connection cap.
+- [ ] One application outside this repository installs both ecosystems' candidate artifacts and
+  records its build and runtime result.
+- [ ] No known high or critical production vulnerability remains; dependency, code, secret, and
+  license checks are enabled or a visible release decision accepts the gap.
+- [ ] Main and release tags are protected by reviewed PRs and required CI/API/security checks.
+- [ ] The changelog, migration guide, support policy, security route, registry metadata, and GitHub
+  Release are ready for the same commit.
+- [ ] Signing, checksums, SBOM, provenance, partial-publish recovery, and post-publish verification
+  have each been exercised in a dry run.
 
-- Process-local fan-out delivered 100 events to 1,000 exact-topic subscribers (100,000 synchronous deliveries) and released all subscriptions. This is a bounded regression scenario, not a production benchmark.
-- Repeated publication of 10,000 events did not grow broker subscription state.
-- Real embedded-Tomcat tests observed `ready`, 20 ms heartbeats, invalidation delivery, reconnect, authorization rejection, and cleanup after client disconnect.
-- Runtime bounds are explicit: 1,000 connections, 64 topics per connection, 64 queued events per client, and 4,096-byte request-target/event limits by default. Queue overflow closes the slow connection.
-- A 15-second heartbeat is about four comment frames per minute per connection. Verify ingress delivery and size on the deployment's actual proxy; this check does not claim a network bandwidth figure.
+The default `TopicAccessPolicy` is intentionally permissive because the host application's Spring
+Security configuration owns endpoint access. That is not a bridge defect. The release gate instead
+requires the ownership and the optional topic-policy hook to remain explicit in security and
+quickstart documentation.
 
-The conservative v0.1 support position is therefore **at most the configured defaults, after a deployment-specific test through the real ingress**. The 1,000-connection setting is a safety ceiling, not a measured capacity promise. Reduce it when the host application's memory, file-descriptor, proxy, or upstream limits are lower.
+## Automated gates
 
-Reconsider WebFlux only when a repeatable ingress load test at the required concurrency exceeds either the application's memory budget or a 1-second p95 invalidation-delivery target, after ordinary Tomcat, queue, timeout, and JVM tuning. MVC implementation preference alone is not a trigger.
+| Gate | Command or workflow | Required result |
+| --- | --- | --- |
+| Java, examples, Redis, and API compatibility | `./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples` | Pass on JDK 21, including Testcontainers and japicmp. |
+| JavaScript API and packages | From `js`: `corepack pnpm build && corepack pnpm check:api && corepack pnpm typecheck && corepack pnpm test && corepack pnpm check:packages` | Pass, including publint, ATTW, clean Node import, and Vite bundling from tarballs. |
+| Documentation | From `js`: `corepack pnpm check:docs` | Every repository-local Markdown path resolves. |
+| Browser integration | `Browser integration (Chromium and Firefox)` CI job | Both browsers connect to the real MVC endpoint and observe invalidation-driven refetch. |
+| Candidate artifacts | `Release candidate dry run` workflow | Upload one commit-addressed file-based Maven repository and the npm tarballs verified by the package checks. |
+| Clean consumer | Build a standalone application with a fresh Maven cache and npm install state | Resolve only the staged repository/tarballs; never workspace modules or a developer cache. |
+| Version match | Tagged `Release` workflow | Tag, Maven modules, and both npm packages use the same non-development version. |
 
-## Verification
+## Candidate procedure
 
-| Gate | Result |
+1. Freeze features and create the intended release commit with one version across Maven and npm.
+2. Run **Release candidate dry run** for that commit and download
+   `release-candidate-<commit-sha>`.
+3. In a clean consumer, point Maven at the extracted `maven/` directory and install the two npm
+   packages from `npm/*.tgz`. Record the candidate workflow, SHA, artifact checksums, consumer
+   commit, runtime matrix, and results below.
+4. Run the real browser and ingress scenarios, including reconnect/resync, topic churn, Redis
+   outage/recovery, slow clients, and complete disposal.
+5. Resolve every blocker above without changing the candidate commit. A public-contract or runtime
+   change creates a new candidate and restarts the evidence window.
+6. Tag the approved unchanged commit, publish both registries, verify their contents from fresh
+   consumers, and create the GitHub Release. Do not call the release complete after only one
+   registry succeeds.
+
+## Candidate evidence
+
+| Evidence | Link or result |
 | --- | --- |
-| `./mvnw -f java/pom.xml clean verify -Pwith-examples` | Pass locally; [main CI](https://github.com/khopland/sse-query-bridge/actions/runs/29212173203) also passed both Docker-backed Redis two-instance/outage-recovery tests |
-| `pnpm install --frozen-lockfile` | Pass |
-| `pnpm test` | Pass: 7 library tests; example has no frontend test files |
-| `pnpm typecheck` | Pass for both packages and example frontend |
-| `pnpm build && pnpm check:packages` | Pass: tsdown build, packed ESM imports, declarations, publint/ATTW, and Vite consumer bundle |
-| `pnpm pack` for both public packages | Pass; tarballs contain only dist files, package metadata, README, and LICENSE |
+| Candidate version and commit | Pending |
+| Release-candidate workflow | Pending |
+| Maven repository checksum and clean consumer | Pending |
+| npm tarball checksums and clean consumer | Pending |
+| Chromium and Firefox run | Pending |
+| Supported runtime matrix | Pending |
+| External adopter commit and runtime result | Pending |
+| Ingress capacity/latency/resource report | Pending |
+| Vulnerability, code, secret, and license checks | Pending |
+| Maven Central publication and fresh resolution | Pending |
+| npm publication and fresh install | Pending |
+| SBOM, signatures, and provenance | Pending |
+| GitHub Release and migration notes | Pending |
 
-## Install a release candidate without publishing
-
-Run **Release candidate dry run** from the intended commit, then download and extract its `release-candidate-<commit>` artifact. The artifact contains:
-
-- `maven/`: a file-based Maven repository with `0.1.0-SNAPSHOT` Java artifacts;
-- `npm/`: the exact `0.1.0` package tarballs produced by the verified build.
-
-Point a test application's Maven repository at the extracted directory:
-
-```xml
-<repository>
-  <id>sse-query-bridge-release-candidate</id>
-  <url>file:///absolute/path/to/release-candidate/maven</url>
-</repository>
-```
-
-Use version `0.1.0-SNAPSHOT` for `io.github.khopland.ssequerybridge:sse-query-bridge-core`, `sse-query-bridge-spring-boot-starter`, and `sse-query-bridge-redis`. Install the Node packages directly from their tarballs:
-
-```sh
-pnpm add /absolute/path/to/release-candidate/npm/khopland-sse-query-bridge-0.1.0.tgz
-pnpm add /absolute/path/to/release-candidate/npm/khopland-sse-query-bridge-tanstack-0.1.0.tgz
-```
-
-Run the consumer's build and tests, then start it and verify an authenticated SSE connection, `ready`, invalidation delivery, reconnect resynchronization, and Redis delivery between two instances. Record the workflow run URL, commit SHA, consumer commit, and results here before release. No registry or public release is involved.
-
-## Release-candidate evidence
-
-This candidate was produced before selecting the final public version. It validates the artifact contents and consumer contract; `v0.2.0` is required because npm already contains the `0.1.x` line.
-
-- Workflow: [Release candidate dry run #29212197020](https://github.com/khopland/sse-query-bridge/actions/runs/29212197020)
-- Commit: `72ff46855b1e1019f5459c90c23ebc768dc8be1f`
-- Artifact: `release-candidate-72ff46855b1e1019f5459c90c23ebc768dc8be1f`
-- Maven: an external Java 21 project resolved the starter and Redis modules solely from the downloaded file repository and compiled successfully.
-- npm: an external pnpm project installed both downloaded `0.1.0` tarballs; Node ESM imports and a Vite production bundle succeeded.
-- Runtime: CI for the same commit passed authenticated SSE/reconnect coverage and two-instance Redis outage/recovery tests.
-
-## Follow-up recorded for v1
-
-- Exercise the chosen production ingress at the intended connection count and confirm immediate `ready`, unbuffered heartbeats, p95 delivery below one second, memory within its budget, and complete connection cleanup after churn.
-- Freeze the supported API, compatibility matrix, and operational contract before v1.
+Release only when every hard blocker is checked, every automated gate is green on the release
+commit, and every evidence row points to a durable result.

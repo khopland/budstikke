@@ -17,6 +17,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Event-size limits use the serialized UTF-8 payload rather than a character estimate.
 - Protocol validation rejects unsafe SSE IDs and impossible calendar timestamps consistently.
 - Snapshot package versions are derived from the current package version.
+- Compatibility, security ownership, operational metrics, and release gates now state the tested
+  contract rather than broad or historical claims.
+- Documentation links are checked in CI.
 
 ## 0.2.0 - 2026-07-13
 

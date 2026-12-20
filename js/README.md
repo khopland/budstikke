@@ -25,5 +25,6 @@ The server sends versioned topics, never frontend cache keys. The adapter owns t
 topic-to-query-key mapping. Every connection or reconnection emits `ready`, causing the adapter to
 invalidate all active mappings once so a missed live event cannot leave them stale indefinitely.
 
-Run `pnpm install`, then `pnpm build`, `pnpm typecheck`, `pnpm test`, and
-`pnpm check:packages` from this directory.
+Run `corepack pnpm install --frozen-lockfile`, then `corepack pnpm build`,
+`corepack pnpm check:api`, `corepack pnpm typecheck`, `corepack pnpm test`,
+`corepack pnpm check:packages`, and `corepack pnpm check:docs` from this directory.

@@ -1,7 +1,7 @@
 # Quickstart
 
-> The v0.2 API is released but remains experimental. These steps validate a checkout and run the
-> examples against workspace sources.
+> v0.2.0 is the latest public release and remains experimental. Package APIs and configuration may
+> change in a later 0.x minor before v1.
 
 ## Install the latest experimental release
 
@@ -25,17 +25,20 @@ pnpm add @khopland/sse-query-bridge@0.2.0 \
 
 ## Validate a fresh checkout
 
-Requirements: Java 21, Maven, Node.js, and Corepack.
+Requirements: JDK 21, Node.js 22.18 or newer, and Corepack. Run these commands from the repository
+root; the Maven wrapper and `packageManager` field pin the package managers.
 
 ```bash
 git clone https://github.com/khopland/sse-query-bridge.git
-cd sse-query-bridge/java
-mvn test
-cd ../js
+cd sse-query-bridge
+./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples
+cd js
 corepack pnpm install --frozen-lockfile
 corepack pnpm build
+corepack pnpm check:api
 corepack pnpm typecheck
 corepack pnpm test
+corepack pnpm check:packages
 ```
 
 ## Run the simple in-memory example
@@ -75,10 +78,12 @@ const registration = bridge.register({ topic: "tenant:acme/orders", queryKey: ["
 registration.dispose()
 ```
 
-Use same-origin cookies for authentication and authorize every requested topic on the server. On
-each initial connection or reconnect, the server sends `ready`; the client must then mark all
-active mappings stale or refetch them. See the [protocol](protocol-v1.md), [security](../SECURITY.md),
-and [operations](operations.md) guides before deployment.
+Use same-origin cookies for authentication and protect the endpoint in the host application's
+Spring Security configuration. The starter's default `TopicAccessPolicy` is intentionally
+permissive; provide a custom bean when access differs by topic. On each initial connection or
+reconnect, the server sends `ready`; the client must then mark all active mappings stale or refetch
+them. See the [protocol](protocol-v1.md), [security](../SECURITY.md), and
+[operations](operations.md) guides before deployment.
 
 Do not treat an invalidation as a change record. Events can be lost or duplicated and are never
 replayed; normal HTTP queries supply current data.

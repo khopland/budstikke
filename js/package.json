@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsdown --workspace",
     "check:api": "corepack pnpm --filter './packages/*' check:api",
+    "check:docs": "node scripts/check-doc-links.mjs",
     "check:packages": "node scripts/verify-packages.mjs",
     "test:browser": "playwright test",
     "test": "corepack pnpm -r test",

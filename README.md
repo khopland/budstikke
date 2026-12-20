@@ -13,12 +13,12 @@ connection or reconnection.
 
 ## Start here
 
-- [Quickstart](docs/quickstart.md) — build the repository and understand the planned integration
+- [Quickstart](docs/quickstart.md) — install the published packages or run the examples
 - [Topic design](docs/topics.md) — choose safe, stable routing names
 - [Custom connectors](docs/custom-connectors.md) — add a JMS, Kafka, or other backend transport
 - [Security](SECURITY.md) — deployment requirements and vulnerability reporting
 - [Operations](docs/operations.md) — proxies, Redis failure, shutdown, and monitoring
-- [Compatibility](docs/compatibility.md) — current experimental runtime support
+- [Compatibility](docs/compatibility.md) — the runtime matrix exercised in CI
 - [Contributing](CONTRIBUTING.md) — local checks and change rules
 
 ## Repository layout
@@ -33,19 +33,21 @@ connection or reconnection.
 
 ## Build the current workspace
 
-Requirements: Java 21, Maven, Node.js, and Corepack.
+Requirements: JDK 21, Node.js 22.18 or newer, and Corepack. The repository pins Maven through its
+wrapper and pnpm through `packageManager`.
 
 ```bash
-cd java
-mvn test
+./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples
 ```
 
 ```bash
 cd js
 corepack pnpm install --frozen-lockfile
 corepack pnpm build
+corepack pnpm check:api
 corepack pnpm typecheck
 corepack pnpm test
+corepack pnpm check:packages
 ```
 
 See the [quickstart](docs/quickstart.md) for installation and both runnable examples. The project is
