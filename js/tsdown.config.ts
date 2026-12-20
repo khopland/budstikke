@@ -8,5 +8,5 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   minify: false,
-  deps: { skipNodeModulesBundle: true },
+  deps: { neverBundle: true },
 });

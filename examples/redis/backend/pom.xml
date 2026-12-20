@@ -10,7 +10,7 @@
   <artifactId>sse-query-bridge-redis-example-backend</artifactId>
   <name>SSE Query Bridge Redis example backend</name>
   <properties>
-    <spring-boot.version>4.1.0</spring-boot.version>
+    <spring-boot.version>4.2.1</spring-boot.version>
   </properties>
   <dependencies>
     <dependency>

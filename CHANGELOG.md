@@ -20,6 +20,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Compatibility, security ownership, operational metrics, and release gates now state the tested
   contract rather than broad or historical claims.
 - Documentation links are checked in CI.
+- Build and test against Spring Boot 4.2.1. Toolchain updates: TypeScript 7, Vite 8, Vitest 5,
+  tsdown 0.23, Playwright 1.66, Maven 3.10, and Node 24-based GitHub Actions.
 
 ## 0.2.0 - 2026-07-13
 
