@@ -7,6 +7,10 @@ allowBuilds:
 
 catalog:
   '@tanstack/query-core': ^5.81.5
-  '@types/node': ^22.18.0
+  '@types/node': ^22.20.8
   typescript: ^7.1.2
   vitest: ^5.1.2
+
+overrides:
+  # GHSA-rfgr-cjwv-66j6: @microsoft/api-extractor and @rushstack/node-core-library pin semver ~7.7.4.
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
