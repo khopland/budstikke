@@ -32,7 +32,7 @@ export interface LiveQueries {
         queryFn: QueryFunction<TData, TKey>;
     };
     queryFn<TData = unknown, TKey extends QueryKey = QueryKey>(fetcher: (context: QueryFunctionContext<TKey>) => Promise<Response>, parse?: (response: Response) => Promise<TData>): QueryFunction<TData, TKey>;
-    track(queryKey: QueryKey, token: LiveToken | undefined): void;
+    track(queryKey: QueryKey, token: LiveToken | undefined, since?: number): void;
 }
 
 // @public (undocumented)

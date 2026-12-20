@@ -6,6 +6,7 @@ import io.github.khopland.budstikke.Subscription;
 import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -25,10 +26,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /** The protocol v2 stream endpoint: {@code POST} tokens, receive {@code ready} and {@code invalidate} events. */
@@ -63,9 +64,8 @@ public final class LiveController {
 
     @PostMapping(path = "${budstikke.endpoint:/budstikke/live}",
         consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> stream(@RequestBody SubscribeRequest body, HttpServletRequest request) {
-        if (request.getContentLengthLong() > properties.getMaxRequestBytes())
-            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Subscribe request is too large");
+    public ResponseEntity<SseEmitter> stream(HttpServletRequest request) throws IOException {
+        var body = readBody(request);
         if (body == null || body.v() == null || body.v() != 2)
             throw badRequest("Unsupported protocol version; expected {\"v\":2,...}");
         var covered = body.covered() == null ? List.<String>of() : body.covered();
@@ -103,6 +103,29 @@ public final class LiveController {
             try { stream.emitter.complete(); } catch (IllegalStateException ignored) {}
         });
         scheduler.shutdownNow();
+    }
+
+    /**
+     * Reads the body itself, so the size limit holds before anything is parsed, also for chunked
+     * requests that declare no length.
+     */
+    private SubscribeRequest readBody(HttpServletRequest request) throws IOException {
+        int max = properties.getMaxRequestBytes();
+        if (request.getContentLengthLong() > max) throw tooLarge();
+        byte[] bytes;
+        try (InputStream input = request.getInputStream()) {
+            bytes = input.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, max + 1L));
+        }
+        if (bytes.length > max) throw tooLarge();
+        try {
+            return json.readValue(bytes, SubscribeRequest.class);
+        } catch (JacksonException malformed) {
+            throw badRequest("Malformed subscribe request");
+        }
+    }
+
+    private static ResponseStatusException tooLarge() {
+        return new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Subscribe request is too large");
     }
 
     private static ResponseStatusException badRequest(String message) {

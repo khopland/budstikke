@@ -28,6 +28,8 @@ public final class TagTokens {
     public static final int MIN_SECRET_BYTES = 32;
 
     private final SecretKeySpec key;
+    /** Initialized once and cloned per use: cheaper than a provider lookup and key setup every time. */
+    private final Mac prototype;
     private final Duration ttl;
     private final int maxTagsPerToken;
 
@@ -46,6 +48,7 @@ public final class TagTokens {
         if (ttl == null || ttl.isNegative() || ttl.isZero()) throw new IllegalArgumentException("ttl must be positive");
         if (maxTagsPerToken < 1) throw new IllegalArgumentException("maxTagsPerToken must be positive");
         this.key = new SecretKeySpec(secret.clone(), ALGORITHM);
+        this.prototype = newMac();
         this.ttl = ttl;
         this.maxTagsPerToken = maxTagsPerToken;
     }
@@ -86,13 +89,23 @@ public final class TagTokens {
     }
 
     private byte[] mac(byte[] payload, String subject) {
+        Mac mac;
+        try {
+            mac = (Mac) prototype.clone();
+        } catch (CloneNotSupportedException notCloneable) {
+            mac = newMac();
+        }
+        mac.update(payload);
+        mac.update((byte) 0);
+        mac.update((subject == null ? "" : subject).getBytes(StandardCharsets.UTF_8));
+        return mac.doFinal();
+    }
+
+    private Mac newMac() {
         try {
             var mac = Mac.getInstance(ALGORITHM);
             mac.init(key);
-            mac.update(payload);
-            mac.update((byte) 0);
-            mac.update((subject == null ? "" : subject).getBytes(StandardCharsets.UTF_8));
-            return mac.doFinal();
+            return mac;
         } catch (GeneralSecurityException failure) {
             throw new IllegalStateException("HmacSHA256 is unavailable", failure);
         }

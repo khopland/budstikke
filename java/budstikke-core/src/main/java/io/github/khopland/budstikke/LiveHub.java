@@ -34,6 +34,7 @@ public final class LiveHub implements AutoCloseable {
     private final RecentInvalidations recent;
     private final Map<String, Set<Stream>> streamsByTag = new ConcurrentHashMap<>();
     private final Subscription busSubscription;
+    private final Subscription gapSubscription;
     private final AtomicBoolean closed = new AtomicBoolean();
 
     private LiveHub(Builder builder) {
@@ -45,6 +46,7 @@ public final class LiveHub implements AutoCloseable {
         this.tokens = new TagTokens(builder.secret, builder.tokenTtl, builder.maxTagsPerToken);
         this.recent = new RecentInvalidations(clock.instant(), builder.catchUpWindow, builder.maxRememberedTags);
         this.busSubscription = bus.subscribe(this::received);
+        this.gapSubscription = bus.subscribeGaps(this::gap);
     }
 
     public static Builder builder(LiveBus bus, byte[] secret) {
@@ -124,6 +126,7 @@ public final class LiveHub implements AutoCloseable {
     public void close() {
         if (closed.compareAndSet(false, true)) {
             busSubscription.close();
+            gapSubscription.close();
             streamsByTag.clear();
         }
     }
@@ -137,6 +140,20 @@ public final class LiveHub implements AutoCloseable {
             for (var stream : streams) targets.computeIfAbsent(stream, ignored -> new HashSet<>()).add(tag);
         }
         targets.forEach((stream, matched) -> stream.deliver(Set.copyOf(matched)));
+    }
+
+    /**
+     * The bus may have lost invalidations. Forget the catch-up history first, so a stream registering
+     * concurrently is either found below or caught up against the new horizon; then tell every open
+     * stream that all of its tags are stale.
+     */
+    private void gap() {
+        if (closed.get()) return;
+        recent.reset(clock.instant());
+        var streams = new HashSet<Stream>();
+        streamsByTag.values().forEach(streams::addAll);
+        LOG.info("Live bus reported a gap; invalidating every tag of {} open stream(s)", streams.size());
+        streams.forEach(stream -> stream.deliver(stream.tags));
     }
 
     /**

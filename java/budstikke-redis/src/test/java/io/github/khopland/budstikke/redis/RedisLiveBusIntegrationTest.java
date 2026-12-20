@@ -46,6 +46,8 @@ class RedisLiveBusIntegrationTest {
             LinkedBlockingQueue<Set<String>> remote = new LinkedBlockingQueue<>();
             first.transport.subscribe(local::add);
             second.transport.subscribe(remote::add);
+            var everythingRemote = new java.util.concurrent.CopyOnWriteArrayList<Set<String>>();
+            second.transport.subscribe(everythingRemote::add);
             awaitUp(first.transport);
             awaitUp(second.transport);
 
@@ -61,8 +63,27 @@ class RedisLiveBusIntegrationTest {
             REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
             paused = false;
             awaitRemoteDelivery(first.transport, remote);
+            long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (!everythingRemote.contains(duringOutage) && System.nanoTime() < deadline) Thread.sleep(10);
+            assertThat(everythingRemote).as("the publish that failed during the outage is resent").contains(duringOutage);
         } finally {
             if (paused) REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
+        }
+    }
+
+    @Test
+    void reportsAGapWhenTheSubscriptionIsRestored() throws Exception {
+        try (Fixture fixture = fixture()) {
+            var gaps = new java.util.concurrent.atomic.AtomicInteger();
+            fixture.transport.subscribeGaps(gaps::incrementAndGet);
+            awaitUp(fixture.transport);
+            int before = gaps.get();
+
+            REDIS.execInContainer("redis-cli", "CLIENT", "KILL", "TYPE", "pubsub");
+
+            long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+            while (gaps.get() == before && System.nanoTime() < deadline) Thread.sleep(10);
+            assertThat(gaps.get()).as("gap after resubscribe").isGreaterThan(before);
         }
     }
 
@@ -99,7 +120,9 @@ class RedisLiveBusIntegrationTest {
         while (System.nanoTime() < deadline) {
             Set<String> event = event("after-recovery-" + attempt++);
             publisher.publish(event);
-            if (event.equals(remote.poll(250, TimeUnit.MILLISECONDS))) return;
+            // Earlier attempts that failed are resent too, so skip whatever arrives before this one.
+            for (Set<String> received; (received = remote.poll(250, TimeUnit.MILLISECONDS)) != null; )
+                if (event.equals(received)) return;
         }
         throw new AssertionError("Cross-instance delivery did not recover");
     }

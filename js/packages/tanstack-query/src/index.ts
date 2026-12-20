@@ -38,8 +38,11 @@ export interface LiveQueries {
     fetcher: (context: QueryFunctionContext<TKey>) => Promise<Response>,
     parse?: (response: Response) => Promise<TData>,
   ): QueryFunction<TData, TKey>;
-  /** Records a token for a query whose function does its own fetching. */
-  track(queryKey: QueryKey, token: LiveToken | undefined): void;
+  /**
+   * Records a token for a query whose function does its own fetching. Pass `since`, a
+   * `live.mark()` taken before the request was sent, so a refetch can reuse the open stream.
+   */
+  track(queryKey: QueryKey, token: LiveToken | undefined, since?: number): void;
   /**
    * `fetch` for mutations: tags in the response's `Live-Invalidated` header are invalidated right
    * away, before the stream delivers them.
@@ -51,12 +54,15 @@ export interface LiveQueries {
 
 interface Tracked {
   readonly token: LiveToken;
-  readonly release: () => void;
+  /** Set while the token is watched, which is while the query has observers. */
+  release: (() => void) | undefined;
 }
 
 /**
  * Connects a `Live` client to a TanStack `QueryClient`: each query watches the token from its
- * latest response, and invalidated tags invalidate exactly the queries whose token named them.
+ * latest response while something observes the query, and invalidated tags invalidate exactly the
+ * queries whose token named them. A query that loses its last observer stops watching; when it is
+ * observed again its token is watched again and caught up by the server.
  */
 export function createLiveQueries(live: Live, queryClient: QueryClient, options: LiveQueriesOptions = {}): LiveQueries {
   const fetchImpl = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
@@ -65,11 +71,23 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
   const byTag = new Map<string, Set<string>>();
   let disposed = false;
 
+  const observed = (hash: string) => (cache.get(hash)?.getObserversCount() ?? 0) > 0;
+
+  const watch = (tracked: Tracked, since?: number) => {
+    if (!tracked.release) tracked.release = live.watch(tracked.token, since === undefined ? undefined : { since });
+  };
+
+  const unwatch = (tracked: Tracked) => {
+    const release = tracked.release;
+    tracked.release = undefined;
+    release?.();
+  };
+
   const untrack = (hash: string) => {
     const tracked = byHash.get(hash);
     if (!tracked) return;
     byHash.delete(hash);
-    tracked.release();
+    unwatch(tracked);
     for (const tag of tracked.token.tags) {
       const hashes = byTag.get(tag);
       hashes?.delete(hash);
@@ -77,11 +95,12 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
     }
   };
 
-  const trackHash = (hash: string, token: LiveToken | undefined) => {
+  const trackHash = (hash: string, token: LiveToken | undefined, since?: number) => {
     if (disposed) return;
     if (byHash.get(hash)?.token.token === token?.token) return;
     // Watch the new token before releasing the old one, so the stream never drops shared tags in between.
-    const tracked = token ? { token, release: live.watch(token) } : undefined;
+    const tracked: Tracked | undefined = token ? { token, release: undefined } : undefined;
+    if (tracked && observed(hash)) watch(tracked, since);
     untrack(hash);
     if (!tracked) return;
     byHash.set(hash, tracked);
@@ -92,13 +111,21 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
     }
   };
 
-  const track = (queryKey: QueryKey, token: LiveToken | undefined) => {
+  const track = (queryKey: QueryKey, token: LiveToken | undefined, since?: number) => {
     const query = cache.find({ queryKey, exact: true });
-    if (query) trackHash(query.queryHash, token);
+    if (query) trackHash(query.queryHash, token, since);
   };
 
   const unsubscribeCache = cache.subscribe((event) => {
-    if (event.type === "removed") untrack(event.query.queryHash);
+    const hash = event.query.queryHash;
+    if (event.type === "removed") untrack(hash);
+    else if (event.type === "observerAdded") {
+      const tracked = byHash.get(hash);
+      if (tracked && !disposed) watch(tracked);
+    } else if (event.type === "observerRemoved" && !observed(hash)) {
+      const tracked = byHash.get(hash);
+      if (tracked) unwatch(tracked);
+    }
   });
   const unsubscribeLive = live.onInvalidate((tags) => {
     const hashes = new Set<string>();
@@ -107,9 +134,10 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
   });
 
   const queryFn: LiveQueries["queryFn"] = (fetcher, parse = (response) => response.json()) => async (context) => {
+    const since = live.mark();
     const response = await fetcher(context);
     if (!response.ok) throw new LiveHttpError(response);
-    track(context.queryKey, readLiveToken(response));
+    track(context.queryKey, readLiveToken(response), since);
     return parse(response);
   };
 

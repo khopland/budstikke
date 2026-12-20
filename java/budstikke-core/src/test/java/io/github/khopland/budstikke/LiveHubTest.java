@@ -150,6 +150,32 @@ class LiveHubTest {
         }
     }
 
+    @Test
+    void aBusGapInvalidatesEveryOpenStreamAndMovesTheHorizon() {
+        var gaps = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+        var gappy = new LiveBus() {
+            @Override public void publish(Set<String> tags) { bus.publish(tags); }
+            @Override public Subscription subscribe(java.util.function.Consumer<Set<String>> listener) { return bus.subscribe(listener); }
+            @Override public Subscription subscribeGaps(Runnable listener) { gaps.add(listener); return () -> gaps.remove(listener); }
+        };
+        var gapHub = LiveHub.builder(gappy, TagTokensTest.SECRET).clock(clock).build();
+        clock.advance(Duration.ofSeconds(10));
+        var sink = new RecordingSink();
+        gapHub.open(List.of(gapHub.token(Set.of("a", "b"), "alice", clock.instant())), List.of(), "alice", sink);
+        var readBeforeGap = gapHub.token(Set.of("c"), "alice", clock.instant());
+
+        clock.advance(Duration.ofSeconds(1));
+        gaps.forEach(Runnable::run);
+        assertThat(sink.events).containsExactly("ready:0", "a,b");
+
+        var late = new RecordingSink();
+        gapHub.open(List.of(), List.of(readBeforeGap), "alice", late);
+        assertThat(late.events).as("read before the gap: cannot be vouched for").containsExactly("ready:0", "c");
+
+        gapHub.close();
+        assertThat(gaps).isEmpty();
+    }
+
     static final class RecordingSink implements LiveSink {
         final List<String> events = Collections.synchronizedList(new ArrayList<>());
         @Override public void ready(int rejected) { events.add("ready:" + rejected); }

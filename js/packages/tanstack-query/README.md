@@ -23,4 +23,6 @@ useQuery({ queryKey: ["order", id], queryFn: liveQueries.queryFn(({ signal }) =>
 await liveQueries.fetch("/api/orders", { method: "POST", body })
 ```
 
-Tokens are released when queries leave the cache. Custom `queryKeyHashFn`s are not supported.
+A query's token is watched while something observes the query, such as a mounted `useQuery`. When
+the query is observed again, its token is watched again and the server catches it up. Refetches
+that read the same tags reuse the open stream. Custom `queryKeyHashFn`s are not supported.

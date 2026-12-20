@@ -16,4 +16,13 @@ public interface LiveBus {
 
     /** Receives every set published on any node, until the returned subscription is closed. */
     Subscription subscribe(Consumer<Set<String>> listener);
+
+    /**
+     * Calls {@code listener} after this node may have missed sets published by other nodes, such as
+     * when the connection to a broker is restored. {@link LiveHub} then treats every subscribed tag as
+     * stale. The default never reports a gap, which is right for a bus that cannot lose sets.
+     */
+    default Subscription subscribeGaps(Runnable listener) {
+        return () -> {};
+    }
 }

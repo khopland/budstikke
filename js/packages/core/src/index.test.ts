@@ -276,6 +276,111 @@ describe("createLive", () => {
     expect(invalidated).toEqual([["list:42"]]);
   });
 
+  async function liveWith(server: ReturnType<typeof fakeServer>, ...tokens: ReturnType<typeof token>[]) {
+    for (const value of tokens) live.watch(value);
+    await vi.advanceTimersByTimeAsync(50);
+    server.streams.at(-1)!.send(READY);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it("takes over a refetched token without a new stream when the stream covers its tags", async () => {
+    const server = fakeServer();
+    start(server, { releaseDelayMs: 100 });
+    const releaseOld = live.watch(token("a#1", "a", "shared"));
+    await liveWith(server);
+
+    const since = live.mark();
+    live.watch(token("a#2", "a", "shared"), { since });
+    releaseOld();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(server.streams).toHaveLength(1);
+    expect(server.streams[0]!.signal.aborted).toBe(false);
+
+    // The newest token is what a reconnect presents for catch-up.
+    server.streams[0]!.end();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(server.streams[1]!.body).toEqual({ v: 2, covered: [], fresh: ["a#2"] });
+  });
+
+  it("replays invalidations that arrived while a taken-over response was in flight", async () => {
+    const server = fakeServer();
+    start(server);
+    live.watch(token("a#1", "a"));
+    await liveWith(server);
+
+    const since = live.mark();
+    server.streams[0]!.send(invalidate("a"));
+    await vi.advanceTimersByTimeAsync(0);
+    live.watch(token("a#2", "a"), { since });
+    expect(invalidated).toEqual([["a"]]);
+    await Promise.resolve();
+    expect(invalidated).toEqual([["a"], ["a"]]);
+
+    const later = live.mark();
+    live.watch(token("a#3", "a"), { since: later });
+    await Promise.resolve();
+    expect(invalidated).toHaveLength(2);
+    expect(server.streams).toHaveLength(1);
+  });
+
+  it("opens a new stream when the open one cannot vouch for a token", async () => {
+    const server = fakeServer();
+    start(server);
+    const before = live.mark();
+    live.watch(token("a#1", "a"));
+    await liveWith(server);
+
+    live.watch(token("a#2", "a"), { since: before }); // sent before the stream was ready
+    live.watch(token("b#1", "b"), { since: live.mark() }); // a tag the stream lacks
+    await vi.advanceTimersByTimeAsync(50);
+    expect(server.streams).toHaveLength(2);
+    expect(server.streams[1]!.body).toEqual({ v: 2, covered: ["a#1"], fresh: ["a#2", "b#1"] });
+
+    live.close();
+    const rejecting = fakeServer();
+    start(rejecting);
+    live.watch(token("c#1", "c"));
+    await vi.advanceTimersByTimeAsync(50);
+    rejecting.streams[0]!.send('event: ready\ndata: {"v":2,"rejected":1}\n\n');
+    await vi.advanceTimersByTimeAsync(0);
+    live.watch(token("c#2", "c"), { since: live.mark() }); // its tag may not be subscribed at all
+    await vi.advanceTimersByTimeAsync(50);
+    expect(rejecting.streams).toHaveLength(2);
+  });
+
+  it("keeps the newest tokens within the stream limits and reports the rest", async () => {
+    const server = fakeServer();
+    start(server, { maxTokensPerStream: 2, maxTagsPerStream: 3 });
+    live.watch(token("a"));
+    live.watch(token("b"));
+    live.watch(token("c"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(server.streams[0]!.body.fresh).toEqual(["b", "c"]);
+    expect(errors.map(String)).toEqual(["Error: 1 live token(s) exceed the stream limits; their queries will not update live"]);
+
+    live.close();
+    const wide = fakeServer();
+    start(wide, { maxTagsPerStream: 3 });
+    live.watch(token("x", "x1", "x2"));
+    live.watch(token("y", "y1", "y2"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(wide.streams[0]!.body.fresh).toEqual(["y"]);
+  });
+
+  it("does not retry a request the server refused for its content until the tokens change", async () => {
+    const server = fakeServer(400);
+    start(server);
+    live.watch(token("a"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(String(errors[0])).toContain("HTTP 400");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.streams).toHaveLength(1);
+
+    live.watch(token("b"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(server.streams).toHaveLength(2);
+  });
+
   it("close aborts everything and refuses new watches", async () => {
     const server = fakeServer();
     start(server);

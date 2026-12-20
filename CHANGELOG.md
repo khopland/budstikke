@@ -26,6 +26,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Invalidations inside a transaction are published once, after commit; mutation responses carry
   `Live-Invalidated` so the calling tab refetches at once.
 - Redis inbound message limit default raised to 64 KiB.
+- Refetches reuse the open stream: a token whose tags the ready stream already covers is taken over
+  without a new subscribe request (`live.mark()`, `watch(token, { since })`).
+- The TanStack adapter watches a query's token only while the query is observed.
+- The browser client keeps within the stream limits (`maxTokensPerStream`, `maxTagsPerStream`) and
+  does not retry `400`/`413` responses until its tokens change.
+- `LiveBus.subscribeGaps`: a bus can report that it may have missed invalidations, and the hub then
+  invalidates every open stream and moves its catch-up horizon. The Redis bus reports a gap on every
+  resubscribe, resends publishes that failed, and adds the `budstikke.redis.gaps` counter.
+- The subscribe endpoint enforces `max-request-bytes` while reading the body, also for chunked
+  requests.
 
 ### Earlier unreleased changes
 

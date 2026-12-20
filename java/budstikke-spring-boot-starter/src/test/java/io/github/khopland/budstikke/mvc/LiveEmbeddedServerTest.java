@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     classes = {LiveEmbeddedServerTest.App.class, LiveEmbeddedServerTest.Wiring.class},
     properties = {"budstikke.heartbeat-interval=50ms", "budstikke.connection-timeout=5s",
-        "budstikke.coalesce-window=5ms", "budstikke.clock-skew=0s"})
+        "budstikke.coalesce-window=5ms", "budstikke.clock-skew=0s", "budstikke.max-request-bytes=4096"})
 class LiveEmbeddedServerTest {
     @EnableAutoConfiguration static class App {}
     @LocalServerPort int port;
@@ -138,6 +138,19 @@ class LiveEmbeddedServerTest {
         assertThat(send(subscribe("[]", "[]", "alice")).statusCode()).isEqualTo(400);
         assertThat(send(json("{\"v\":1,\"fresh\":[\"x\"]}")).statusCode()).isEqualTo(400);
         assertThat(send(json("not json")).statusCode()).isEqualTo(400);
+        assertThat(controller.streamCount()).isZero();
+    }
+
+    @Test
+    void rejectsOversizedRequestsWithAndWithoutContentLength() throws Exception {
+        var body = "{\"v\":2,\"covered\":[],\"fresh\":[\"" + "x".repeat(5_000) + "\"]}";
+        assertThat(send(json(body)).statusCode()).isEqualTo(413);
+
+        var chunked = HttpRequest.newBuilder(uri("/budstikke/live")).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofInputStream(() ->
+                new java.io.ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8))))
+            .build();
+        assertThat(send(chunked).statusCode()).isEqualTo(413);
         assertThat(controller.streamCount()).isZero();
     }
 

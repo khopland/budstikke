@@ -51,6 +51,12 @@ final class RecentInvalidations {
         return Optional.of(stale);
     }
 
+    /** Forgets everything before {@code at}: this node can no longer vouch for that time. */
+    synchronized void reset(Instant at) {
+        lastInvalidated.clear();
+        if (at.isAfter(horizon)) horizon = at;
+    }
+
     synchronized Instant horizon() { return horizon; }
 
     private void evict(Instant now) {

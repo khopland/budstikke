@@ -15,7 +15,7 @@ All settings live under `budstikke`:
 | `connection-timeout` | `30m` | Streams are closed after this; clients reconnect and are caught up. |
 | `max-connections` | `1000` | Streams per node. A safety ceiling, not a measured capacity. |
 | `max-tokens-per-stream` / `max-tags-per-token` / `max-tags-per-stream` | `256` / `64` / `1024` | Request limits. |
-| `max-request-bytes` | `262144` | Largest subscribe request body. |
+| `max-request-bytes` | `262144` | Largest subscribe request body. Enforced while reading, also for chunked requests. |
 | `redis.channel` | `budstikke:invalidations` | Redis Pub/Sub channel. |
 | `redis.max-message-bytes` | `65536` | Larger inbound Redis messages are dropped before decoding. |
 
@@ -26,8 +26,9 @@ The stream is a long-lived `POST` that responds with `text/event-stream`:
 - disable response buffering and compression for it (the response sets `X-Accel-Buffering: no`);
 - set idle timeouts well above the heartbeat interval;
 - allow `POST` with a JSON body and preserve cookies; and
-- budget one long-lived connection per open tab. Prefer HTTP/2: when the page adds queries, the
-  client briefly holds two streams while it moves to a new one.
+- budget one long-lived connection per open tab. Prefer HTTP/2: when the page starts reading new
+  tags, the client briefly holds two streams while it moves to a new one. Refetches that read the
+  same tags reuse the open stream.
 
 ## Multiple nodes
 
@@ -35,10 +36,23 @@ Set `provider: redis` (or declare your own `LiveBus`) and the same `secret` on e
 can serve any request: tokens are verified with the shared secret, and every node receives every
 invalidation and matches it against its own streams. No sticky sessions are needed.
 
-The bus is not durable. A node cut off from Redis misses invalidations for its streams while the
-outage lasts; local writes still reach local streams. Alert on the Redis state and failures, and
-keep in mind that HTTP stays authoritative: affected queries are corrected on their next refetch or
-when the stream reconnects.
+The bus is not durable, so it makes up for outages in two ways:
+
+- **Inbound.** Each time a node subscribes to the channel again, it reports a
+  [gap](protocol-v2.md#delivery-between-nodes). Every stream on that node is told that all of its
+  tags are stale, and those queries refetch once. Expect a burst of refetches on that node when Redis
+  comes back.
+- **Outbound.** Invalidations a node fails to publish are kept (up to 1024 tags) and sent when a
+  publish succeeds again. Past that limit, the node sends a gap message instead, and every node
+  refetches everything once.
+
+Local writes always reach local streams. Alert on the Redis state and failures. HTTP stays
+authoritative throughout.
+
+## HTTP caching
+
+Responses that call `live.reads(...)` carry a token bound to the current user. Do not let a shared
+cache (CDN or proxy) store them: mark them `Cache-Control: private` or `no-store`.
 
 ## Restarts and shutdown
 
@@ -62,6 +76,7 @@ Registered when the application has a `MeterRegistry`; names are experimental.
 | `budstikke.redis.state` | Gauge | 0 connecting, 1 up, 2 degraded, 3 closed. |
 | `budstikke.redis.events.published` / `.delivered` | Counters | Redis publishes, and messages received from other nodes. |
 | `budstikke.redis.failures` | Counter | Redis publish, subscription or inbound-message failures. |
+| `budstikke.redis.gaps` | Counter | Gaps reported: resubscriptions, and gap messages from other nodes. |
 
 ## First responses
 

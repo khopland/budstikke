@@ -14,6 +14,7 @@ final class RedisBridgeMetrics {
     void state(RedisLiveBus.State value) { state.set(value.ordinal()); }
     void published() { increment("budstikke.redis.events.published"); }
     void delivered() { increment("budstikke.redis.events.delivered"); }
+    void gap() { increment("budstikke.redis.gaps"); }
     void failure() { increment("budstikke.redis.failures"); }
     private void increment(String name) { if (registry != null) registry.counter(name).increment(); }
 }
