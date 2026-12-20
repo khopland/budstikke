@@ -5,12 +5,12 @@
 
 ## Backend
 
-Add the Spring MVC starter (and `sse-query-bridge-redis` for more than one node):
+Add the Spring MVC starter (and `budstikke-redis` for more than one node):
 
 ```xml
 <dependency>
-  <groupId>io.github.khopland.ssequerybridge</groupId>
-  <artifactId>sse-query-bridge-spring-boot-starter</artifactId>
+  <groupId>io.github.khopland.budstikke</groupId>
+  <artifactId>budstikke-spring-boot-starter</artifactId>
   <version>0.3.0-SNAPSHOT</version>
 </dependency>
 ```
@@ -46,27 +46,27 @@ class TodoController {
 - `invalidate` inside a transaction publishes once, after commit, and nothing on rollback. Outside a
   transaction it publishes at once. It also sets `Live-Invalidated` so the calling tab refetches
   without waiting for the stream.
-- The stream endpoint is `POST /sse-query-bridge/live`. Protect it like any other authenticated
+- The stream endpoint is `POST /budstikke/live`. Protect it like any other authenticated
   endpoint.
 
 A single node needs no configuration. With more than one node, select a bus and share a secret:
 
 ```yaml
-sse-query-bridge:
+budstikke:
   provider: redis
-  secret: ${SSE_QUERY_BRIDGE_SECRET}   # at least 32 bytes, the same on every node
+  secret: ${BUDSTIKKE_SECRET}   # at least 32 bytes, the same on every node
 ```
 
 ## Frontend
 
 ```bash
-pnpm add @khopland/sse-query-bridge @khopland/sse-query-bridge-tanstack
+pnpm add @khopland/budstikke @khopland/budstikke-tanstack
 ```
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
-import { createLive } from "@khopland/sse-query-bridge";
-import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";
+import { createLive } from "@khopland/budstikke";
+import { createLiveQueries } from "@khopland/budstikke-tanstack";
 
 const queryClient = new QueryClient();
 const live = createLive();

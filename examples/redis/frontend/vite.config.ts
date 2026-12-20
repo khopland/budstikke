@@ -8,10 +8,10 @@ export default defineConfig({
   // intentionally use their sources so a clean checkout does not need a build first.
   resolve: {
     alias: {
-      "@khopland/sse-query-bridge": fileURLToPath(
+      "@khopland/budstikke": fileURLToPath(
         new URL("../../../js/packages/core/src/index.ts", import.meta.url),
       ),
-      "@khopland/sse-query-bridge-tanstack": fileURLToPath(
+      "@khopland/budstikke-tanstack": fileURLToPath(
         new URL("../../../js/packages/tanstack-query/src/index.ts", import.meta.url),
       ),
     },

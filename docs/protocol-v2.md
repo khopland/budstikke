@@ -1,4 +1,4 @@
-# SSE Query Bridge protocol v2
+# Budstikke protocol v2
 
 Version 2 makes HTTP queries live. A query response says which **tags** it read; the browser
 subscribes to those tags; a write invalidates tags; every query that read an invalidated tag is
@@ -14,7 +14,7 @@ by hand, and the server decides what each query depends on.
 GET  /api/lists/42/todos            → 200
                                       Live-Tags: list:42
                                       Live-Token: <signed token>
-POST /sse-query-bridge/live         ← {"v":2,"covered":[],"fresh":["<signed token>"]}
+POST /budstikke/live         ← {"v":2,"covered":[],"fresh":["<signed token>"]}
                                     → event: ready
 POST /api/lists/42/todos            → 201, Live-Invalidated: list:42
                                       (published to every node after the transaction commits)
@@ -82,7 +82,7 @@ version is `2`, it has not expired, and every tag matches the grammar.
 ## Subscribing
 
 ```text
-POST {endpoint}                       default endpoint: /sse-query-bridge/live
+POST {endpoint}                       default endpoint: /budstikke/live
 Content-Type: application/json
 Accept: text/event-stream
 

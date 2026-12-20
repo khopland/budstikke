@@ -2,18 +2,18 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>io.github.khopland.ssequerybridge</groupId>
-    <artifactId>sse-query-bridge</artifactId>
+    <groupId>io.github.khopland.budstikke</groupId>
+    <artifactId>budstikke</artifactId>
     <version>0.3.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>SSE Query Bridge</name>
+    <name>Budstikke</name>
     <description>Bridge backend update events to frontend query invalidation over Server-Sent Events.</description>
-    <url>https://github.com/khopland/sse-query-bridge</url>
+    <url>https://github.com/khopland/budstikke</url>
 
     <modules>
-        <module>sse-query-bridge-core</module>
-        <module>sse-query-bridge-spring-boot-starter</module>
-        <module>sse-query-bridge-redis</module>
+        <module>budstikke-core</module>
+        <module>budstikke-spring-boot-starter</module>
+        <module>budstikke-redis</module>
     </modules>
 
     <properties>
@@ -49,13 +49,13 @@
 
     <issueManagement>
         <system>github.com</system>
-        <url>https://github.com/khopland/sse-query-bridge/issues</url>
+        <url>https://github.com/khopland/budstikke/issues</url>
     </issueManagement>
 
     <scm>
-        <connection>scm:git:https://github.com/khopland/sse-query-bridge.git</connection>
-        <developerConnection>scm:git:ssh://git@github.com/khopland/sse-query-bridge.git</developerConnection>
-        <url>https://github.com/khopland/sse-query-bridge</url>
+        <connection>scm:git:https://github.com/khopland/budstikke.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/khopland/budstikke.git</developerConnection>
+        <url>https://github.com/khopland/budstikke</url>
         <tag>HEAD</tag>
     </scm>
 
@@ -63,12 +63,12 @@
         <repository>
             <id>github</id>
             <name>GitHub Packages</name>
-            <url>https://maven.pkg.github.com/khopland/sse-query-bridge</url>
+            <url>https://maven.pkg.github.com/khopland/budstikke</url>
         </repository>
         <snapshotRepository>
             <id>github</id>
             <name>GitHub Packages</name>
-            <url>https://maven.pkg.github.com/khopland/sse-query-bridge</url>
+            <url>https://maven.pkg.github.com/khopland/budstikke</url>
         </snapshotRepository>
     </distributionManagement>
 
@@ -113,7 +113,7 @@
                             <packagingSupported>jar</packagingSupported>
                         </packagingSupporteds>
                         <includeModules>
-                            <includeModule>sse-query-bridge-(core|spring-boot-starter|redis)</includeModule>
+                            <includeModule>budstikke-(core|spring-boot-starter|redis)</includeModule>
                         </includeModules>
                     </parameter>
                 </configuration>

@@ -1,5 +1,5 @@
 {
-  "name": "sse-query-bridge-js",
+  "name": "budstikke-js",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.29.1",

@@ -17,7 +17,7 @@ export type InvalidateListener = (tags: readonly string[]) => void;
 export type StateListener = (state: LiveState) => void;
 
 export interface LiveOptions {
-  /** The stream endpoint. Default `/sse-query-bridge/live`. */
+  /** The stream endpoint. Default `/budstikke/live`. */
   url?: string;
   /** The fetch implementation. Default `globalThis.fetch`. */
   fetch?: typeof fetch;
@@ -114,7 +114,7 @@ class LiveClient implements Live {
   #state: LiveState = "idle";
 
   constructor(options: LiveOptions) {
-    this.#url = options.url ?? "/sse-query-bridge/live";
+    this.#url = options.url ?? "/budstikke/live";
     this.#fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.#headers = options.headers ?? (() => ({}));
     this.#debounceMs = options.debounceMs ?? 50;

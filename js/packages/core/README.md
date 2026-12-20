@@ -1,15 +1,15 @@
-# @khopland/sse-query-bridge
+# @khopland/budstikke
 
-Framework-free browser client for SSE Query Bridge protocol v2. It keeps one stream open that
+Framework-free browser client for Budstikke protocol v2. It keeps one stream open that
 follows the tokens you watch, moves to a new stream before closing the old one, and reconnects with
 backoff so the server can catch it up.
 
 ```bash
-pnpm add @khopland/sse-query-bridge
+pnpm add @khopland/budstikke
 ```
 
 ```ts
-import { createLive, readLiveToken } from "@khopland/sse-query-bridge"
+import { createLive, readLiveToken } from "@khopland/budstikke"
 
 const live = createLive({ onError: (error) => console.warn("Live updates", error) })
 live.onInvalidate((tags) => console.log("Possibly stale:", tags))
@@ -22,6 +22,6 @@ const release = token ? live.watch(token) : () => {}
 release()
 ```
 
-Most apps use [`@khopland/sse-query-bridge-tanstack`](https://www.npmjs.com/package/@khopland/sse-query-bridge-tanstack)
-instead of calling `watch` directly. The default endpoint is `/sse-query-bridge/live`. Use
+Most apps use [`@khopland/budstikke-tanstack`](https://www.npmjs.com/package/@khopland/budstikke-tanstack)
+instead of calling `watch` directly. The default endpoint is `/budstikke/live`. Use
 `headers` to send a CSRF token with the subscribe request.

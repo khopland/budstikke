@@ -1,19 +1,19 @@
 {
-  "name": "@khopland/sse-query-bridge-tanstack",
+  "name": "@khopland/budstikke-tanstack",
   "version": "0.3.0-dev.0",
-  "description": "TanStack Query invalidation adapter for SSE Query Bridge.",
+  "description": "TanStack Query invalidation adapter for Budstikke.",
   "type": "module",
   "sideEffects": false,
   "license": "Apache-2.0",
   "author": "Kristoffer L. Hopland",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/khopland/sse-query-bridge.git",
+    "url": "git+https://github.com/khopland/budstikke.git",
     "directory": "js/packages/tanstack-query"
   },
-  "homepage": "https://github.com/khopland/sse-query-bridge#readme",
+  "homepage": "https://github.com/khopland/budstikke#readme",
   "bugs": {
-    "url": "https://github.com/khopland/sse-query-bridge/issues"
+    "url": "https://github.com/khopland/budstikke/issues"
   },
   "publishConfig": {
     "access": "public",
@@ -38,11 +38,11 @@
     "update:api": "api-extractor run --local"
   },
   "peerDependencies": {
-    "@khopland/sse-query-bridge": "workspace:*",
+    "@khopland/budstikke": "workspace:*",
     "@tanstack/query-core": "catalog:"
   },
   "devDependencies": {
-    "@khopland/sse-query-bridge": "workspace:*",
+    "@khopland/budstikke": "workspace:*",
     "@tanstack/query-core": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

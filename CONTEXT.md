@@ -1,6 +1,6 @@
-# SSE Query Bridge
+# Budstikke
 
-SSE Query Bridge makes HTTP queries live: responses report the tags they read, browsers subscribe to those tags, and invalidated tags make the queries that read them refetch. HTTP stays the source of truth.
+Budstikke makes HTTP queries live: responses report the tags they read, browsers subscribe to those tags, and invalidated tags make the queries that read them refetch. HTTP stays the source of truth.
 
 ## Language
 

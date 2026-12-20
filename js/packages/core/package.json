@@ -1,5 +1,5 @@
 {
-  "name": "@khopland/sse-query-bridge",
+  "name": "@khopland/budstikke",
   "version": "0.3.0-dev.0",
   "description": "SSE client for invalidating frontend queries from backend update events.",
   "type": "module",
@@ -8,12 +8,12 @@
   "author": "Kristoffer L. Hopland",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/khopland/sse-query-bridge.git",
+    "url": "git+https://github.com/khopland/budstikke.git",
     "directory": "js/packages/core"
   },
-  "homepage": "https://github.com/khopland/sse-query-bridge#readme",
+  "homepage": "https://github.com/khopland/budstikke#readme",
   "bugs": {
-    "url": "https://github.com/khopland/sse-query-bridge/issues"
+    "url": "https://github.com/khopland/budstikke/issues"
   },
   "publishConfig": {
     "access": "public",

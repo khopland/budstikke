@@ -1,6 +1,6 @@
 # Contributing
 
-SSE Query Bridge is experimental. Discuss large API or protocol changes in an issue before coding.
+Budstikke is experimental. Discuss large API or protocol changes in an issue before coding.
 Use JDK 21 and Node.js 22.18 or newer; the Maven wrapper and `packageManager` field pin Maven and
 pnpm.
 

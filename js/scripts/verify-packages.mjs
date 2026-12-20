@@ -5,9 +5,9 @@ import { spawnSync } from "node:child_process";
 
 const root = resolve(import.meta.dirname, "..");
 const packages = ["core", "tanstack-query"];
-const temporary = await mkdtemp(join(tmpdir(), "sse-query-bridge-pack-"));
-const packDestination = process.env.SSE_QUERY_BRIDGE_PACK_DIR
-  ? resolve(process.env.SSE_QUERY_BRIDGE_PACK_DIR)
+const temporary = await mkdtemp(join(tmpdir(), "budstikke-pack-"));
+const packDestination = process.env.BUDSTIKKE_PACK_DIR
+  ? resolve(process.env.BUDSTIKKE_PACK_DIR)
   : temporary;
 
 function run(command, args, cwd = root) {
@@ -40,8 +40,8 @@ try {
   await writeFile(join(nodeConsumer, "package.json"), JSON.stringify({ type: "module", private: true }));
   run("npm", ["install", "--ignore-scripts", ...tarballs], nodeConsumer);
   await writeFile(join(nodeConsumer, "index.mjs"), [
-    'import { createLive } from "@khopland/sse-query-bridge";',
-    'import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";',
+    'import { createLive } from "@khopland/budstikke";',
+    'import { createLiveQueries } from "@khopland/budstikke-tanstack";',
     'if (typeof createLive !== "function" || typeof createLiveQueries !== "function") process.exit(1);',
   ].join("\n"));
   run("node", ["index.mjs"], nodeConsumer);
@@ -51,8 +51,8 @@ try {
   await writeFile(join(viteConsumer, "package.json"), JSON.stringify({ type: "module", private: true }));
   await writeFile(join(viteConsumer, "index.html"), '<script type="module" src="/src.js"></script>');
   await writeFile(join(viteConsumer, "src.js"), [
-    'import { createLive } from "@khopland/sse-query-bridge";',
-    'import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";',
+    'import { createLive } from "@khopland/budstikke";',
+    'import { createLiveQueries } from "@khopland/budstikke-tanstack";',
     'console.log(createLive, createLiveQueries);',
   ].join("\n"));
   run("npm", ["install", "--ignore-scripts", "vite@7.3.6", ...tarballs], viteConsumer);

@@ -6,10 +6,10 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      "@khopland/sse-query-bridge": fileURLToPath(
+      "@khopland/budstikke": fileURLToPath(
         new URL("../../../js/packages/core/src/index.ts", import.meta.url),
       ),
-      "@khopland/sse-query-bridge-tanstack": fileURLToPath(
+      "@khopland/budstikke-tanstack": fileURLToPath(
         new URL("../../../js/packages/tanstack-query/src/index.ts", import.meta.url),
       ),
     },
@@ -17,7 +17,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": "http://localhost:8080",
-      "/sse-query-bridge": "http://localhost:8080",
+      "/budstikke": "http://localhost:8080",
     },
   },
 });

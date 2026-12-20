@@ -1,5 +1,5 @@
 {
-  "name": "sse-query-bridge-in-memory-example-frontend",
+  "name": "budstikke-in-memory-example-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,8 +10,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@khopland/sse-query-bridge": "workspace:*",
-    "@khopland/sse-query-bridge-tanstack": "workspace:*",
+    "@khopland/budstikke": "workspace:*",
+    "@khopland/budstikke-tanstack": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
