@@ -1,35 +1,61 @@
 # SSE Query Bridge
 
-SSE Query Bridge connects backend changes to frontend cache invalidation over Server-Sent Events
-(SSE). HTTP queries remain the source of truth; bridge events only say which exact topic may be
-stale.
+Live HTTP queries for Spring MVC and TanStack Query. A query response says which **tags** it read,
+the browser subscribes to them over one Server-Sent Events stream, and a write that invalidates a
+tag makes every query that read it refetch. It works like a small version of Convex's live
+queries, but keeps your existing endpoints, database and auth: HTTP stays the source of truth, and
+the stream only ever says "refetch".
 
-> **Status:** v0.2.0 is the latest experimental release. The project is working toward a stable
-> v1; APIs and configuration may still change before then.
+> **Status:** experimental. [Protocol v2](docs/protocol-v2.md) replaces v1 completely; the
+> v2 packages are unreleased.
 
-The [version 1 protocol](docs/protocol-v1.md) specifies best-effort live delivery. Events can be
-lost or duplicated, there is no replay, and clients resynchronize active query mappings after every
-connection or reconnection.
+```java
+@GetMapping("/api/lists/{id}/todos")
+List<Todo> todos(@PathVariable long id) {
+    live.reads("list:" + id);              // Live-Tags + signed Live-Token response headers
+    return repo.todos(id);
+}
+
+@PostMapping("/api/lists/{id}/todos") @Transactional
+Todo add(@PathVariable long id, @RequestBody NewTodo body) {
+    var todo = repo.insert(id, body);
+    live.invalidate("list:" + id);         // published to every node after commit
+    return todo;
+}
+```
+
+```ts
+const live = createLive();
+const liveQueries = createLiveQueries(live, queryClient);
+
+useQuery(liveQueries.query(["todos", id], `/api/lists/${id}/todos`)); // stays fresh by itself
+await liveQueries.fetch(`/api/lists/${id}/todos`, { method: "POST", body }); // this tab refetches at once
+```
+
+No topic-to-query-key mapping and no access policy to write. Tokens are signed for the current
+user, so a browser can subscribe to a tag only if a query it was allowed to run reported it. A write
+that lands between a query's read and its subscription is caught up, not lost.
 
 ## Start here
 
-- [Quickstart](docs/quickstart.md) — install the published packages or run the examples
-- [Topic design](docs/topics.md) — choose safe, stable routing names
-- [Custom connectors](docs/custom-connectors.md) — add a JMS, Kafka, or other backend transport
-- [Security](SECURITY.md) — deployment requirements and vulnerability reporting
-- [Operations](docs/operations.md) — proxies, Redis failure, shutdown, and monitoring
-- [Compatibility](docs/compatibility.md) — the runtime matrix exercised in CI
-- [Contributing](CONTRIBUTING.md) — local checks and change rules
+- [Quickstart](docs/quickstart.md): install, wire up, and run the examples
+- [Protocol v2](docs/protocol-v2.md): headers, tokens, catch-up and stream events
+- [Tag design](docs/tags.md): choose what a query depends on
+- [Custom buses](docs/custom-buses.md): carry invalidations between nodes over your own transport
+- [Security](SECURITY.md): deployment requirements and vulnerability reporting
+- [Operations](docs/operations.md): proxies, multiple nodes, limits and metrics
+- [Compatibility](docs/compatibility.md): the runtime matrix exercised in CI
+- [Contributing](CONTRIBUTING.md): local checks and change rules
 
 ## Repository layout
 
-- `java/sse-query-bridge-core` — transport-neutral event contracts and exact-topic fan-out
-- `java/sse-query-bridge-spring-boot-starter` — Spring MVC endpoint and local provider
-- `java/sse-query-bridge-redis` — Redis Pub/Sub provider for multi-instance deployments
-- `js/packages/core` — framework-free, same-origin EventSource client
-- `js/packages/tanstack-query` — TanStack Query adapter
-- `examples/simple-mvc-in-memory` — single-instance Spring MVC + React example
-- `examples/redis` — Redis-backed, two-instance Spring MVC + React example
+- `java/sse-query-bridge-core`: transport-neutral engine (`LiveHub`, tag tokens, catch-up, the `LiveBus` contract)
+- `java/sse-query-bridge-spring-boot-starter`: the `Live` bean, the stream endpoint and auto-configuration
+- `java/sse-query-bridge-redis`: Redis Pub/Sub bus for multi-node deployments
+- `js/packages/core`: framework-free browser client (`createLive`)
+- `js/packages/tanstack-query`: TanStack Query adapter (`createLiveQueries`)
+- `examples/simple-mvc-in-memory`: single-node Spring MVC + React example
+- `examples/redis`: Redis-backed, two-node Spring MVC + React example
 
 ## Build the current workspace
 
@@ -50,5 +76,4 @@ corepack pnpm test
 corepack pnpm check:packages
 ```
 
-See the [quickstart](docs/quickstart.md) for installation and both runnable examples. The project is
-licensed under [Apache-2.0](LICENSE).
+The project is licensed under [Apache-2.0](LICENSE).

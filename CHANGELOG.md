@@ -4,14 +4,29 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-### Added
-
-- Exact-topic fan-out as a reusable core primitive and guidance for custom transport connectors.
-- Redis and in-memory runnable examples.
-- Configurable Redis Pub/Sub inbound message-size limit.
-
 ### Changed
 
+- **Breaking:** protocol v2 replaces protocol v1 entirely. Query responses report the tags they
+  read (`Live-Tags`, signed `Live-Token`), browsers subscribe with a `POST` stream to
+  `/sse-query-bridge/live`, and invalidations carry tag sets. Frontends no longer map topics to
+  query keys, and subscriptions need no access policy.
+- **Breaking:** Java API. `Live` (`reads`, `invalidate`) replaces `UpdateNotifier`; `LiveHub`,
+  `LiveBus`, `InMemoryBus`, `TagTokens` and `Tags` replace `InvalidationEvent`,
+  `InvalidationPublisher`, `InvalidationSubscriber`, `ExactTopicFanout` and `TopicAccessPolicy`;
+  `RedisLiveBus` replaces `RedisPubSubTransport`. Multi-node deployments must set
+  `sse-query-bridge.secret`.
+- **Breaking:** JavaScript API. `createLive` replaces `SseQueryBridgeClient`; `createLiveQueries`
+  replaces `createTanStackBridge`.
+- Catch-up: a write between a query's read and its subscription is reported when the stream opens,
+  and lost streams reconnect with their tokens caught up instead of refetching everything.
+- Invalidations inside a transaction are published once, after commit; mutation responses carry
+  `Live-Invalidated` so the calling tab refetches at once.
+- Redis inbound message limit default raised to 64 KiB.
+
+### Earlier unreleased changes
+
+- Redis and in-memory runnable examples.
+- Configurable Redis Pub/Sub inbound message-size limit.
 - Main now targets the 0.3.0 development line.
 - SSE connection admission is atomic and failed startup releases its resources.
 - Event-size limits use the serialized UTF-8 payload rather than a character estimate.

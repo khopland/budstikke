@@ -17,22 +17,24 @@ for v1; do not describe v1 as supported until both are available.
 
 ## Deployment contract
 
-The host application owns authentication and authorization. The starter intentionally provides a
-permissive `TopicAccessPolicy` when the host does not define one; that convenience default is not a
-security boundary.
+The host application owns authentication. Subscriptions need no separate authorization: a stream
+accepts a tag only with a token the server signed for the current subject, and a token is only
+issued in the response of a query that subject was allowed to run.
 
-- Prefer same-origin HTTPS and secure, HttpOnly cookies. Native `EventSource` cannot attach an
-  arbitrary authorization header.
-- Protect `/sse-query-bridge/events` in the application's Spring Security configuration. If users
-  have different topic access, also provide a `TopicAccessPolicy` bean that checks every normalized
-  topic for the current principal before accepting the stream.
-- Never permit an empty, wildcard, or unfiltered browser subscription.
-- Never place PII, secrets, access tokens, or user-supplied free text in a topic. Subscription URLs
-  may be captured by browsers, proxies, observability systems, and access logs.
-- Apply connection, topic-count, URL-length, event-size, rate, and per-client queue limits. Close
-  slow clients rather than buffering without a bound.
-- Use normal web controls for the endpoint: TLS, secure cookies, origin policy, CSRF analysis, log
-  redaction, and least-privilege Redis credentials/network access.
+- Protect `POST /sse-query-bridge/live` with the same authentication as the rest of the API. Prefer
+  same-origin HTTPS and secure, HttpOnly cookies.
+- Keep `sse-query-bridge.secret` secret, at least 32 random bytes, and the same on every node. Anyone
+  holding it can mint tokens for any subject. Rotating it invalidates every token; clients recover by
+  refetching.
+- Tokens are bound to the subject from `LiveSubjectResolver` (by default the principal name, or the
+  empty string when anonymous). If anonymous users can read different data, bind tokens to something
+  that tells them apart, such as a session id.
+- Tags are readable by the browser. Never put PII, secrets or user-supplied free text in a tag.
+- The stream endpoint takes a JSON body, so cross-site pages cannot call it without a CORS preflight.
+  If your CSRF protection applies to every `POST`, exempt the endpoint or pass the token through
+  `createLive({ headers })`.
+- Keep the connection and request limits. Use normal controls for the rest: TLS, log redaction, and
+  least-privilege Redis credentials and network access.
 
-Cross-origin bearer-token transport and a bespoke authorization framework are outside protocol v1.
-See [topic design](docs/topics.md) and the [protocol](docs/protocol-v1.md).
+An invalidation reveals only that a tag the subscriber already knew about may have changed. See
+[tag design](docs/tags.md) and the [protocol](docs/protocol-v2.md).

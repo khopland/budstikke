@@ -8,8 +8,12 @@
   </parent>
   <artifactId>sse-query-bridge-core</artifactId>
   <name>SSE Query Bridge Core</name>
-  <description>Transport-neutral event contracts and exact-topic fan-out for SSE Query Bridge.</description>
+  <description>Transport-neutral engine for SSE Query Bridge: tag tokens, catch-up and the broadcast bus contract.</description>
   <dependencies>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

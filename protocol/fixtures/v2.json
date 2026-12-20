@@ -1,0 +1,193 @@
+{
+  "description": "Language-neutral protocol v2 fixtures. 'tokens' are signing vectors (Java signs and verifies them); 'headers' and 'streams' are parsed by the browser client.",
+  "tokens": [
+    {
+      "name": "single-tag",
+      "secret": "0123456789abcdef0123456789abcdef",
+      "subject": "alice",
+      "tags": [
+        "list:42"
+      ],
+      "readAtMillis": 1797768000000,
+      "ttlMillis": 43200000,
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8bGlzdDo0Mg.hKJCYaJoPtfwW33iarP-vm1DvqTdJx86viFMzrQbiyk"
+    },
+    {
+      "name": "sorted-and-deduplicated",
+      "secret": "0123456789abcdef0123456789abcdef",
+      "subject": "alice",
+      "tags": [
+        "todo:7",
+        "list:42",
+        "todo:7"
+      ],
+      "readAtMillis": 1797768000000,
+      "ttlMillis": 43200000,
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8bGlzdDo0MiB0b2RvOjc.0itrWyHz8nQlSFzyD9KZHmZwd_64WKlA7714WQ_A6GM"
+    },
+    {
+      "name": "anonymous",
+      "secret": "0123456789abcdef0123456789abcdef",
+      "subject": "",
+      "tags": [
+        "tenant:acme/orders"
+      ],
+      "readAtMillis": 1797768000000,
+      "ttlMillis": 43200000,
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8dGVuYW50OmFjbWUvb3JkZXJz.FiGbpf2NpGbRb4OfsmAl2bFVhNPkUBFkPEEigv2ckZU"
+    },
+    {
+      "name": "utf8-subject",
+      "secret": "0123456789abcdef0123456789abcdef",
+      "subject": "øyvind",
+      "tags": [
+        "list:1"
+      ],
+      "readAtMillis": 1797768000000,
+      "ttlMillis": 43200000,
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8bGlzdDox.v1XpVCVuWwKWi1iuKxj2GnzBlGQWbgxQ0Jm1RG-Yj-E"
+    }
+  ],
+  "invalidTokens": [
+    {
+      "name": "other-subject",
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8bGlzdDo0Mg.hKJCYaJoPtfwW33iarP-vm1DvqTdJx86viFMzrQbiyk",
+      "subject": "mallory",
+      "nowMillis": 1797768000001
+    },
+    {
+      "name": "expired",
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8bGlzdDo0Mg.hKJCYaJoPtfwW33iarP-vm1DvqTdJx86viFMzrQbiyk",
+      "subject": "alice",
+      "nowMillis": 1797811200000
+    },
+    {
+      "name": "tampered-payload",
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8bGlzdDo0Mw.hKJCYaJoPtfwW33iarP-vm1DvqTdJx86viFMzrQbiyk",
+      "subject": "alice",
+      "nowMillis": 1797768000001
+    },
+    {
+      "name": "no-signature",
+      "token": "MnwxNzk3NzY4MDAwMDAwfDE3OTc4MTEyMDAwMDB8bGlzdDo0Mg",
+      "subject": "alice",
+      "nowMillis": 1797768000001
+    }
+  ],
+  "headers": [
+    {
+      "name": "query-response",
+      "headers": {
+        "Live-Tags": "list:42 todo:7",
+        "Live-Token": "abc.def"
+      },
+      "liveToken": {
+        "tags": [
+          "list:42",
+          "todo:7"
+        ],
+        "token": "abc.def"
+      },
+      "invalidated": []
+    },
+    {
+      "name": "no-token",
+      "headers": {
+        "Live-Tags": "list:42"
+      },
+      "liveToken": null,
+      "invalidated": []
+    },
+    {
+      "name": "mutation-response",
+      "headers": {
+        "Live-Invalidated": "list:42 list:43"
+      },
+      "liveToken": null,
+      "invalidated": [
+        "list:42",
+        "list:43"
+      ]
+    },
+    {
+      "name": "invalid-tags-are-dropped",
+      "headers": {
+        "Live-Invalidated": "list:42 bad%tag"
+      },
+      "liveToken": null,
+      "invalidated": [
+        "list:42"
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "lf",
+      "chunks": [
+        "event: ready\ndata: {\"v\":2,\"rejected\":0}\n\n",
+        "event: invalidate\ndata: {\"tags\":[\"list:42\"]}\n\n"
+      ],
+      "events": [
+        [
+          "ready",
+          "{\"v\":2,\"rejected\":0}"
+        ],
+        [
+          "invalidate",
+          "{\"tags\":[\"list:42\"]}"
+        ]
+      ]
+    },
+    {
+      "name": "crlf-and-no-space",
+      "chunks": [
+        "event:ready\r\ndata:{\"v\":2,\"rejected\":0}\r\n\r\n"
+      ],
+      "events": [
+        [
+          "ready",
+          "{\"v\":2,\"rejected\":0}"
+        ]
+      ]
+    },
+    {
+      "name": "split-across-chunks",
+      "chunks": [
+        "event: inval",
+        "idate\ndata: {\"tags\":",
+        "[\"a\"]}\r",
+        "\n\r\n"
+      ],
+      "events": [
+        [
+          "invalidate",
+          "{\"tags\":[\"a\"]}"
+        ]
+      ]
+    },
+    {
+      "name": "comments-ignored",
+      "chunks": [
+        ":heartbeat\n\n: another\n\nevent: ready\ndata: {\"v\":2}\n\n"
+      ],
+      "events": [
+        [
+          "ready",
+          "{\"v\":2}"
+        ]
+      ]
+    },
+    {
+      "name": "multi-line-data",
+      "chunks": [
+        "event: x\ndata: a\ndata: b\n\n"
+      ],
+      "events": [
+        [
+          "x",
+          "a\nb"
+        ]
+      ]
+    }
+  ]
+}

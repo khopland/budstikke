@@ -11,10 +11,9 @@ final class RedisBridgeMetrics {
         this.registry = registry;
         if (registry != null) registry.gauge("sse.query.bridge.redis.state", state);
     }
-    void state(RedisPubSubTransport.State value) { state.set(value.ordinal()); }
+    void state(RedisLiveBus.State value) { state.set(value.ordinal()); }
     void published() { increment("sse.query.bridge.redis.events.published"); }
     void delivered() { increment("sse.query.bridge.redis.events.delivered"); }
     void failure() { increment("sse.query.bridge.redis.failures"); }
-    void subscriberFailed() { increment("sse.query.bridge.subscriber.failures"); }
     private void increment(String name) { if (registry != null) registry.counter(name).increment(); }
 }

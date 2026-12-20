@@ -5,66 +5,66 @@
 ```ts
 
 // @public (undocumented)
-export interface BridgeClientOptions {
+export function createLive(options?: LiveOptions): Live;
+
+// @public (undocumented)
+export const INVALIDATED_HEADER = "Live-Invalidated";
+
+// @public (undocumented)
+export type InvalidateListener = (tags: readonly string[]) => void;
+
+// @public
+export interface Live {
+    close(): void;
+    invalidate(tags: readonly string[]): void;
+    onInvalidate(listener: InvalidateListener): () => void;
     // (undocumented)
-    eventSourceFactory?: (url: string) => EventSourceLike;
+    onStateChange(listener: StateListener): () => void;
+    // (undocumented)
+    readonly state: LiveState;
+    watch(token: LiveToken): () => void;
+}
+
+// @public (undocumented)
+export interface LiveOptions {
+    debounceMs?: number;
+    fetch?: typeof fetch;
+    headers?: () => Record<string, string>;
+    heartbeatTimeoutMs?: number;
     onError?: (error: unknown) => void;
-    // (undocumented)
-    topicsParameter?: string;
-    // (undocumented)
+    reconnectDelayMs?: {
+        readonly min: number;
+        readonly max: number;
+    };
+    releaseDelayMs?: number;
     url?: string;
 }
 
-// @public (undocumented)
-export interface BridgeEvent {
+// @public
+export type LiveState = "idle" | "connecting" | "live" | "reconnecting" | "closed";
+
+// @public
+export interface LiveToken {
     // (undocumented)
-    readonly id: string;
+    readonly tags: readonly string[];
     // (undocumented)
-    readonly occurredAt: string;
-    // (undocumented)
-    readonly topic: string;
-    // (undocumented)
-    readonly version: 1;
+    readonly token: string;
 }
 
-// @public (undocumented)
-export type BridgeEventListener = (event: BridgeEvent) => void;
+// @public
+export function readInvalidated(source: Response | Headers): string[];
+
+// @public
+export function readLiveToken(source: Response | Headers): LiveToken | undefined;
 
 // @public (undocumented)
-export type ConnectionState = "connecting" | "open" | "degraded" | "closed";
+export type StateListener = (state: LiveState) => void;
 
 // @public (undocumented)
-export interface EventSourceLike {
-    // (undocumented)
-    addEventListener(type: string, listener: (event: Event) => void): void;
-    // (undocumented)
-    close(): void;
-}
+export const TAGS_HEADER = "Live-Tags";
 
 // @public (undocumented)
-export type ResyncListener = (topics: readonly string[]) => void;
-
-// @public (undocumented)
-export class SseQueryBridgeClient {
-    constructor(options?: BridgeClientOptions);
-    // (undocumented)
-    close(): void;
-    // (undocumented)
-    registerTopics(topics: Iterable<string>): TopicRegistration;
-    // (undocumented)
-    get state(): ConnectionState;
-    subscribeEvents(listener: BridgeEventListener): () => void;
-    subscribeResync(listener: ResyncListener): () => void;
-    subscribeState(listener: (state: ConnectionState) => void): () => void;
-    // (undocumented)
-    get topics(): readonly string[];
-}
-
-// @public (undocumented)
-export interface TopicRegistration {
-    // (undocumented)
-    dispose(): void;
-}
+export const TOKEN_HEADER = "Live-Token";
 
 // (No @packageDocumentation comment for this package)
 

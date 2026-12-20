@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("sse-query-bridge.redis")
 public class RedisSseQueryBridgeProperties {
     private String channel = "sse-query-bridge:invalidations";
-    private int maxMessageBytes = 4_096;
+    private int maxMessageBytes = 65_536;
 
     public String getChannel() { return channel; }
     public void setChannel(String channel) {

@@ -1,37 +1,113 @@
 # Quickstart
 
-> v0.2.0 is the latest public release and remains experimental. Package APIs and configuration may
-> change in a later 0.x minor before v1.
+> Protocol v2 is unreleased. Until the next release, build from this repository (see
+> [Validate a checkout](#validate-a-checkout)); the published 0.2.0 packages speak protocol v1.
 
-## Install the latest experimental release
+## Backend
 
-Add the Spring MVC starter from Maven Central:
+Add the Spring MVC starter (and `sse-query-bridge-redis` for more than one node):
 
 ```xml
 <dependency>
   <groupId>io.github.khopland.ssequerybridge</groupId>
   <artifactId>sse-query-bridge-spring-boot-starter</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0-SNAPSHOT</version>
 </dependency>
 ```
 
-For multi-instance delivery, also add `sse-query-bridge-redis` at the same version. Install the
-browser client and TanStack Query adapter from npm:
+Inject `Live`. In a query handler, say what the response reads; in a write, say what changed:
 
-```bash
-pnpm add @khopland/sse-query-bridge@0.2.0 \
-  @khopland/sse-query-bridge-tanstack@0.2.0
+```java
+@RestController
+class TodoController {
+    private final Live live;
+    private final TodoRepository repo;
+
+    TodoController(Live live, TodoRepository repo) { this.live = live; this.repo = repo; }
+
+    @GetMapping("/api/lists/{id}/todos")
+    List<Todo> todos(@PathVariable long id) {
+        live.reads("list:" + id);
+        return repo.todos(id);
+    }
+
+    @PostMapping("/api/lists/{id}/todos")
+    @Transactional
+    Todo add(@PathVariable long id, @RequestBody NewTodo body) {
+        var todo = repo.insert(id, body);
+        live.invalidate("list:" + id);
+        return todo;
+    }
+}
 ```
 
-## Validate a fresh checkout
+- `reads` sets the `Live-Tags` and `Live-Token` response headers. Call it before the body is written
+  (anywhere in the handler is fine). Calls accumulate.
+- `invalidate` inside a transaction publishes once, after commit, and nothing on rollback. Outside a
+  transaction it publishes at once. It also sets `Live-Invalidated` so the calling tab refetches
+  without waiting for the stream.
+- The stream endpoint is `POST /sse-query-bridge/live`. Protect it like any other authenticated
+  endpoint.
 
-Requirements: JDK 21, Node.js 22.18 or newer, and Corepack. Run these commands from the repository
-root; the Maven wrapper and `packageManager` field pin the package managers.
+A single node needs no configuration. With more than one node, select a bus and share a secret:
+
+```yaml
+sse-query-bridge:
+  provider: redis
+  secret: ${SSE_QUERY_BRIDGE_SECRET}   # at least 32 bytes, the same on every node
+```
+
+## Frontend
 
 ```bash
-git clone https://github.com/khopland/sse-query-bridge.git
-cd sse-query-bridge
-./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples
+pnpm add @khopland/sse-query-bridge @khopland/sse-query-bridge-tanstack
+```
+
+```ts
+import { QueryClient } from "@tanstack/react-query";
+import { createLive } from "@khopland/sse-query-bridge";
+import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";
+
+const queryClient = new QueryClient();
+const live = createLive();
+const liveQueries = createLiveQueries(live, queryClient);
+
+// A live JSON query:
+useQuery(liveQueries.query<Todo[]>(["todos", id], `/api/lists/${id}/todos`));
+
+// Your own query function: return the Response, the adapter does the rest.
+useQuery({
+  queryKey: ["todos", id],
+  queryFn: liveQueries.queryFn<Todo[]>(({ signal }) => api.get(`/lists/${id}/todos`, { signal })),
+});
+
+// Mutations: Live-Invalidated in the response invalidates this tab's queries at once.
+await liveQueries.fetch(`/api/lists/${id}/todos`, { method: "POST", body });
+```
+
+Each query watches the token from its latest response. When a query leaves the cache, its token is
+released, and the stream closes when nothing is watched. If your app enforces CSRF tokens on every
+`POST`, pass them with `createLive({ headers: () => ({ "X-XSRF-TOKEN": token }) })`.
+
+## Run the examples
+
+The smallest example needs no Redis or Docker: follow
+[`examples/simple-mvc-in-memory`](../examples/simple-mvc-in-memory/README.md).
+
+The two-node example also needs Docker Compose. From the repository root:
+
+```bash
+./examples/redis/run-demo.sh
+```
+
+Open <http://localhost:5173> in two tabs, pick a different backend in each, and change a todo.
+
+## Validate a checkout
+
+Requirements: JDK 21, Node.js 22.18 or newer, and Corepack.
+
+```bash
+./mvnw --batch-mode --no-transfer-progress -f java/pom.xml install -Pwith-examples
 cd js
 corepack pnpm install --frozen-lockfile
 corepack pnpm build
@@ -39,51 +115,8 @@ corepack pnpm check:api
 corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm check:packages
+corepack pnpm test:browser   # real-browser test against the in-memory example
 ```
 
-## Run the simple in-memory example
-
-The smallest example needs no Redis or Docker. Follow the two-terminal instructions in
-[`examples/simple-mvc-in-memory`](../examples/simple-mvc-in-memory/README.md).
-
-## Run the two-instance Redis example
-
-This example additionally requires Docker Compose. From the repository root, run:
-
-```bash
-./examples/redis/run-demo.sh
-```
-
-Open <http://localhost:5173>. Switch between the backend instances with the selector, then add or
-toggle a todo. Redis fans the invalidation out to both servers and the selected server's SSE
-connection causes the `["todos"]` query to refetch. Press Ctrl-C to stop the apps and Redis.
-
-## Current integration shape
-
-The Spring application will publish an exact topic after its source-of-truth transaction commits:
-
-```java
-updateNotifier.invalidate("tenant:acme/orders");
-```
-
-The browser client will register only topics needed by the current UI. The TanStack adapter, not
-the backend, maps each topic to a query key:
-
-```ts
-const client = new SseQueryBridgeClient()
-const bridge = createTanStackBridge(client, queryClient)
-const registration = bridge.register({ topic: "tenant:acme/orders", queryKey: ["orders"] })
-
-// On unmount:
-registration.dispose()
-```
-
-Use same-origin cookies for authentication and protect the endpoint in the host application's
-Spring Security configuration. The starter's default `TopicAccessPolicy` is intentionally
-permissive; provide a custom bean when access differs by topic. On each initial connection or
-reconnect, the server sends `ready`; the client must then mark all active mappings stale or refetch
-them. See the [protocol](protocol-v1.md), [security](../SECURITY.md), and
-[operations](operations.md) guides before deployment.
-
-Do not treat an invalidation as a change record. Events can be lost or duplicated and are never
-replayed; normal HTTP queries supply current data.
+Before deploying, read the [protocol](protocol-v2.md), [security](../SECURITY.md) and
+[operations](operations.md) guides.

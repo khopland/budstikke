@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
-import { SseQueryBridgeClient } from "@khopland/sse-query-bridge";
-import { createTanStackBridge, type TanStackBridge } from "@khopland/sse-query-bridge-tanstack";
+import { createLive } from "@khopland/sse-query-bridge";
+import { createLiveQueries, type LiveQueries } from "@khopland/sse-query-bridge-tanstack";
 import "./styles.css";
 
 type Todo = { id: number; title: string; completed: boolean };
@@ -25,12 +25,12 @@ function ServerPage({ server, onServerChange }: {
   onServerChange: (id: string) => void;
 }) {
   const [queryClient] = useState(() => new QueryClient());
-  const [events] = useState(() => new SseQueryBridgeClient({
-    url: `${server.baseUrl}/sse-query-bridge/events`,
-    onError: (error) => console.error(`[${server.id}] SSE error`, error),
+  const [live] = useState(() => createLive({
+    url: `${server.baseUrl}/sse-query-bridge/live`,
+    onError: (error) => console.warn(`[${server.id}] live updates`, error),
   }));
-  const [bridge] = useState<TanStackBridge>(() => createTanStackBridge(events, queryClient));
-  const [connection, setConnection] = useState(events.state);
+  const [liveQueries] = useState(() => createLiveQueries(live, queryClient));
+  const [connection, setConnection] = useState(live.state);
   const [activity, setActivity] = useState<string[]>([]);
   const log = useCallback((message: string) => {
     console.info(`[${server.id}] ${message}`);
@@ -38,22 +38,25 @@ function ServerPage({ server, onServerChange }: {
   }, [server.id]);
 
   useEffect(() => {
-    const unsubscribeState = events.subscribeState((state) => {
+    const unsubscribeState = live.onStateChange((state) => {
       setConnection(state);
-      log(`SSE connection is ${state}`);
+      log(`live stream is ${state}`);
     });
-    const unsubscribeEvents = events.subscribeEvents((event) =>
-      log(`received invalidation ${event.id} for '${event.topic}'`));
+    const unsubscribeInvalidations = live.onInvalidate((tags) => log(`invalidated ${tags.map((tag) => `'${tag}'`).join(", ")}`));
     return () => {
       unsubscribeState();
-      unsubscribeEvents();
+      unsubscribeInvalidations();
     };
-  }, [events, log]);
+  }, [live, log]);
+  useEffect(() => () => {
+    liveQueries.dispose();
+    live.close();
+  }, [live, liveQueries]);
 
   return <QueryClientProvider client={queryClient}>
     <TodoPage
       server={server}
-      bridge={bridge}
+      liveQueries={liveQueries}
       connection={connection}
       activity={activity}
       log={log}
@@ -62,34 +65,29 @@ function ServerPage({ server, onServerChange }: {
   </QueryClientProvider>;
 }
 
-function TodoPage({ server, bridge, connection, activity, log, onServerChange }: {
+function TodoPage({ server, liveQueries, connection, activity, log, onServerChange }: {
   server: Server;
-  bridge: TanStackBridge;
+  liveQueries: LiveQueries;
   connection: string;
   activity: string[];
   log: (message: string) => void;
   onServerChange: (id: string) => void;
 }) {
   const [title, setTitle] = useState("");
-  useEffect(() => {
-    const registration = bridge.register({ topic: "todos", queryKey: ["todos"] });
-    log("subscribed to the 'todos' topic");
-    return () => registration.dispose();
-  }, [bridge, log]);
 
+  // The response's Live-Tags header says this query read 'todos'; the adapter subscribes to it.
   const todos = useQuery({
     queryKey: ["todos"],
-    queryFn: async (): Promise<Todo[]> => {
-      const response = await fetch(`${server.baseUrl}/api/todos`);
-      if (!response.ok) throw new Error("Could not load todos");
-      log("refetched todos over HTTP");
-      return response.json() as Promise<Todo[]>;
-    },
+    queryFn: liveQueries.queryFn<Todo[]>(async ({ signal }) => {
+      const response = await fetch(`${server.baseUrl}/api/todos`, { signal });
+      log(`refetched todos over HTTP (reads ${response.headers.get("Live-Tags") ?? "nothing live"})`);
+      return response;
+    }),
   });
 
   const add = useMutation({
     mutationFn: async (newTitle: string) => {
-      const response = await fetch(`${server.baseUrl}/api/todos`, {
+      const response = await liveQueries.fetch(`${server.baseUrl}/api/todos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: newTitle }),
@@ -102,7 +100,7 @@ function TodoPage({ server, bridge, connection, activity, log, onServerChange }:
 
   const toggle = useMutation({
     mutationFn: async (id: number) => {
-      const response = await fetch(`${server.baseUrl}/api/todos/${id}/toggle`, { method: "POST" });
+      const response = await liveQueries.fetch(`${server.baseUrl}/api/todos/${id}/toggle`, { method: "POST" });
       if (!response.ok) throw new Error("Could not toggle todo");
       log(`server toggled todo ${id}`);
     },
@@ -118,8 +116,8 @@ function TodoPage({ server, bridge, connection, activity, log, onServerChange }:
     </div>
     <p className="eyebrow">Spring Boot · Redis · React</p>
     <h1>SSE Query Bridge</h1>
-    <p className="intro">Choose either backend, then mutate a todo. Redis sends the invalidation
-      to both app instances and this page refetches through the selected server.</p>
+    <p className="intro">Open two tabs on different backends, then mutate a todo. Redis sends the
+      invalidation to both app instances and each tab refetches through its own server.</p>
     <form onSubmit={(event) => { event.preventDefault(); if (title.trim()) add.mutate(title); }}>
       <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a todo" />
       <button disabled={add.isPending}>Add</button>
@@ -134,7 +132,7 @@ function TodoPage({ server, bridge, connection, activity, log, onServerChange }:
     <section className="activity" aria-live="polite">
       <h2>Browser activity</h2>
       {activity.length ? activity.map((entry, index) => <p key={`${entry}-${index}`}>{entry}</p>)
-        : <p>Waiting for the SSE connection…</p>}
+        : <p>Waiting for the live stream…</p>}
     </section>
   </main>;
 }

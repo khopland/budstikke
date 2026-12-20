@@ -4,21 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.github.khopland.ssequerybridge.InvalidationEvent;
-import io.github.khopland.ssequerybridge.InvalidationPublisher;
-import io.github.khopland.ssequerybridge.InvalidationSubscriber;
+import io.github.khopland.ssequerybridge.LiveBus;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.time.Instant;
+import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.Message;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -29,17 +27,15 @@ class RedisSseQueryBridgeAutoConfigurationTest {
                     JacksonAutoConfiguration.class, RedisSseQueryBridgeAutoConfiguration.class));
 
     @Test
-    void createsRedisTransportOnlyWhenExplicitlySelected() {
+    void createsTheRedisBusOnlyWhenExplicitlySelected() {
         runner.withUserConfiguration(RedisTemplateDependency.class)
                 .withPropertyValues(
                         "sse-query-bridge.provider=redis",
                         "sse-query-bridge.redis.channel=test-invalidations",
                         "sse-query-bridge.redis.max-message-bytes=256")
                 .run(context -> {
-                    assertThat(context).hasSingleBean(RedisPubSubTransport.class);
-                    assertThat(context).hasSingleBean(InvalidationPublisher.class);
-                    assertThat(context).hasSingleBean(InvalidationSubscriber.class);
-                    RedisSseQueryBridgeProperties properties = context.getBean(RedisSseQueryBridgeProperties.class);
+                    assertThat(context).hasSingleBean(RedisLiveBus.class).hasSingleBean(LiveBus.class);
+                    var properties = context.getBean(RedisSseQueryBridgeProperties.class);
                     assertThat(properties.getChannel()).isEqualTo("test-invalidations");
                     assertThat(properties.getMaxMessageBytes()).isEqualTo(256);
                 });
@@ -48,7 +44,7 @@ class RedisSseQueryBridgeAutoConfigurationTest {
     @Test
     void staysInactiveForTheMemoryDefault() {
         runner.withUserConfiguration(RedisTemplateDependency.class)
-                .run(context -> assertThat(context).doesNotHaveBean(RedisPubSubTransport.class));
+                .run(context -> assertThat(context).doesNotHaveBean(RedisLiveBus.class));
     }
 
     @Test
@@ -56,56 +52,45 @@ class RedisSseQueryBridgeAutoConfigurationTest {
         runner.withPropertyValues("sse-query-bridge.provider=redis")
                 .run(context -> {
                     assertThat(context).hasFailed();
-                    assertThat(context.getStartupFailure())
-                            .hasMessageContaining("StringRedisTemplate");
+                    assertThat(context.getStartupFailure()).hasMessageContaining("StringRedisTemplate");
                 });
     }
 
     @Test
-    void isolatesLocalSubscriberFailuresFromRedisHealth() {
+    void deliversLocallyEvenWhenRedisIsDown() {
         runner.withUserConfiguration(RedisTemplateDependency.class)
                 .withPropertyValues("sse-query-bridge.provider=redis")
                 .run(context -> {
-                    var transport = context.getBean(RedisPubSubTransport.class);
-                    var delivered = new AtomicInteger();
-                    transport.onChannelSubscribed(new byte[0], 1);
-                    transport.subscribe(Set.of("orders"), event -> { throw new IllegalStateException("broken subscriber"); });
-                    transport.subscribe(Set.of("orders"), event -> delivered.incrementAndGet());
+                    var bus = context.getBean(RedisLiveBus.class);
+                    var received = new CopyOnWriteArrayList<Set<String>>();
+                    bus.subscribe(received::add);
 
-                    transport.publish(new InvalidationEvent(1, "event-1", "orders", Instant.EPOCH));
-                    transport.publish(new InvalidationEvent(1, "event-2", "orders", Instant.EPOCH));
+                    bus.publish(Set.of("orders"));
 
-                    assertThat(delivered).hasValue(2);
-                    assertThat(transport.state()).isEqualTo(RedisPubSubTransport.State.UP);
-                    assertThat(context.getBean(SimpleMeterRegistry.class)
-                            .counter("sse.query.bridge.subscriber.failures").count()).isEqualTo(1);
+                    assertThat(received).containsExactly(Set.of("orders"));
                 });
     }
 
     @Test
-    void dropsInvalidAndOversizedMessagesAndContinues() {
+    void dropsInvalidOversizedAndOwnMessagesAndContinues() {
         runner.withUserConfiguration(RedisTemplateDependency.class)
-                .withPropertyValues(
-                        "sse-query-bridge.provider=redis",
-                        "sse-query-bridge.redis.max-message-bytes=256")
+                .withPropertyValues("sse-query-bridge.provider=redis", "sse-query-bridge.redis.max-message-bytes=256")
                 .run(context -> {
-                    var transport = context.getBean(RedisPubSubTransport.class);
+                    var bus = context.getBean(RedisLiveBus.class);
                     var mapper = context.getBean(ObjectMapper.class);
-                    var received = new AtomicInteger();
-                    transport.subscribe(Set.of("orders"), event -> received.incrementAndGet());
-                    transport.onChannelSubscribed(new byte[0], 1);
+                    var received = new CopyOnWriteArrayList<Set<String>>();
+                    bus.subscribe(received::add);
+                    bus.onChannelSubscribed(new byte[0], 1);
 
-                    transport.onMessage(message(new byte[257]), null);
-                    assertThat(received).hasValue(0);
-                    assertThat(transport.state()).isEqualTo(RedisPubSubTransport.State.DEGRADED);
+                    bus.onMessage(message(new byte[257]), null);
+                    assertThat(bus.state()).isEqualTo(RedisLiveBus.State.DEGRADED);
+                    bus.onMessage(message(mapper.writeValueAsBytes(new RedisLiveBus.Envelope(" ", List.of("orders")))), null);
+                    bus.onMessage(message(mapper.writeValueAsBytes(new RedisLiveBus.Envelope("other", List.of("bad tag")))), null);
+                    assertThat(received).isEmpty();
 
-                    var event = new InvalidationEvent(1, "event-1", "orders", Instant.EPOCH);
-                    transport.onMessage(message(mapper.writeValueAsBytes(new TestEnvelope(" ", event))), null);
-                    assertThat(received).hasValue(0);
-
-                    transport.onMessage(message(mapper.writeValueAsBytes(new TestEnvelope("other-instance", event))), null);
-                    assertThat(received).hasValue(1);
-                    assertThat(transport.state()).isEqualTo(RedisPubSubTransport.State.UP);
+                    bus.onMessage(message(mapper.writeValueAsBytes(new RedisLiveBus.Envelope("other", List.of("orders")))), null);
+                    assertThat(received).containsExactly(Set.of("orders"));
+                    assertThat(bus.state()).isEqualTo(RedisLiveBus.State.UP);
                 });
     }
 
@@ -114,8 +99,6 @@ class RedisSseQueryBridgeAutoConfigurationTest {
         when(message.getBody()).thenReturn(body);
         return message;
     }
-
-    private record TestEnvelope(String source, InvalidationEvent event) { }
 
     @Configuration(proxyBeanMethods = false)
     static class RedisTemplateDependency {

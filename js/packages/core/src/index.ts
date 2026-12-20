@@ -1,160 +1,310 @@
-export interface BridgeEvent {
-  readonly version: 1;
-  readonly id: string;
-  readonly topic: string;
-  readonly occurredAt: string;
+/** The tags a query response read, with the server's signed proof. From `Live-Tags` and `Live-Token`. */
+export interface LiveToken {
+  readonly tags: readonly string[];
+  readonly token: string;
 }
 
-export type ConnectionState = "connecting" | "open" | "degraded" | "closed";
-export type BridgeEventListener = (event: BridgeEvent) => void;
-export type ResyncListener = (topics: readonly string[]) => void;
+/**
+ * - `idle`: nothing to watch, no stream open
+ * - `connecting`: opening the first stream
+ * - `live`: a stream is ready and delivering invalidations
+ * - `reconnecting`: a stream was lost; retrying with backoff
+ * - `closed`: {@link Live.close} was called
+ */
+export type LiveState = "idle" | "connecting" | "live" | "reconnecting" | "closed";
 
-export interface EventSourceLike {
-  close(): void;
-  addEventListener(type: string, listener: (event: Event) => void): void;
-}
+export type InvalidateListener = (tags: readonly string[]) => void;
+export type StateListener = (state: LiveState) => void;
 
-export interface BridgeClientOptions {
+export interface LiveOptions {
+  /** The stream endpoint. Default `/sse-query-bridge/live`. */
   url?: string;
-  topicsParameter?: string;
-  eventSourceFactory?: (url: string) => EventSourceLike;
-  /** Reports transport, protocol-validation, and isolated application-listener failures. */
+  /** The fetch implementation. Default `globalThis.fetch`. */
+  fetch?: typeof fetch;
+  /** Extra headers for the subscribe request, such as a CSRF token. Called for every request. */
+  headers?: () => Record<string, string>;
+  /** How long to gather new tokens before opening a stream. Default 50 ms. */
+  debounceMs?: number;
+  /** How long to wait before dropping released tokens from the stream. Default 2000 ms. */
+  releaseDelayMs?: number;
+  /** A stream that sends nothing for this long is treated as dead. Default 45000 ms (three heartbeats). */
+  heartbeatTimeoutMs?: number;
+  /** Reconnect backoff bounds. Default 500 ms to 15000 ms, with jitter. */
+  reconnectDelayMs?: { readonly min: number; readonly max: number };
+  /** Reports stream failures, rejected tokens and isolated listener failures. */
   onError?: (error: unknown) => void;
 }
 
-export interface TopicRegistration {
-  dispose(): void;
+/** The browser side of protocol v2: one stream per page that follows the tokens being watched. */
+export interface Live {
+  readonly state: LiveState;
+  /**
+   * Subscribes to a token's tags until the returned function is called. Watching the same token
+   * twice is reference-counted.
+   */
+  watch(token: LiveToken): () => void;
+  /** Called with tags that may be stale, from the stream or from {@link Live.invalidate}. */
+  onInvalidate(listener: InvalidateListener): () => void;
+  onStateChange(listener: StateListener): () => void;
+  /** Delivers tags to invalidate listeners as if they came from the stream, e.g. from `Live-Invalidated`. */
+  invalidate(tags: readonly string[]): void;
+  /** Closes the stream for good. */
+  close(): void;
 }
 
-const TOPIC = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+export const TAGS_HEADER = "Live-Tags";
+export const TOKEN_HEADER = "Live-Token";
+export const INVALIDATED_HEADER = "Live-Invalidated";
 
-export class SseQueryBridgeClient {
-  readonly #options: Required<Pick<BridgeClientOptions, "url" | "topicsParameter">> & BridgeClientOptions;
-  readonly #topicReferences = new Map<string, number>();
-  readonly #eventListeners = new Set<BridgeEventListener>();
-  readonly #resyncListeners = new Set<ResyncListener>();
-  readonly #stateListeners = new Set<(state: ConnectionState) => void>();
-  #source?: EventSourceLike;
-  #reconnectTimer?: ReturnType<typeof setTimeout>;
-  #generation = 0;
-  #closed = false;
-  #state: ConnectionState = "closed";
+import { SseParser } from "./sse.js";
 
-  constructor(options: BridgeClientOptions = {}) {
-    this.#options = { url: "/sse-query-bridge/events", topicsParameter: "topics", ...options };
+const TAG = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+
+/** Reads the `Live-Tags` and `Live-Token` headers; `undefined` when the response read nothing live. */
+export function readLiveToken(source: Response | Headers): LiveToken | undefined {
+  const headers = source instanceof Headers ? source : source.headers;
+  const token = headers.get(TOKEN_HEADER)?.trim();
+  const tags = splitTags(headers.get(TAGS_HEADER));
+  return token && tags.length ? { tags, token } : undefined;
+}
+
+/** Reads the `Live-Invalidated` header; empty when the response invalidated nothing. */
+export function readInvalidated(source: Response | Headers): string[] {
+  return splitTags((source instanceof Headers ? source : source.headers).get(INVALIDATED_HEADER));
+}
+
+export function createLive(options: LiveOptions = {}): Live {
+  return new LiveClient(options);
+}
+
+function splitTags(value: string | null): string[] {
+  if (!value) return [];
+  return [...new Set(value.split(/[\s,]+/).filter((tag) => TAG.test(tag)))];
+}
+
+interface Entry {
+  refs: number;
+  /** Covered by the active, ready stream: moving it to a new stream needs no catch-up. */
+  covered: boolean;
+}
+
+interface Stream {
+  readonly tokens: ReadonlySet<string>;
+  readonly abort: AbortController;
+  ready: boolean;
+}
+
+class LiveClient implements Live {
+  readonly #url: string;
+  readonly #fetch: typeof fetch;
+  readonly #headers: () => Record<string, string>;
+  readonly #debounceMs: number;
+  readonly #releaseDelayMs: number;
+  readonly #heartbeatTimeoutMs: number;
+  readonly #reconnect: { readonly min: number; readonly max: number };
+  readonly #onError: (error: unknown) => void;
+  readonly #tokens = new Map<string, Entry>();
+  readonly #invalidateListeners = new Set<InvalidateListener>();
+  readonly #stateListeners = new Set<StateListener>();
+  #active: Stream | undefined;
+  #pending: Stream | undefined;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #timerDue = Infinity;
+  #attempt = 0;
+  #state: LiveState = "idle";
+
+  constructor(options: LiveOptions) {
+    this.#url = options.url ?? "/sse-query-bridge/live";
+    this.#fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+    this.#headers = options.headers ?? (() => ({}));
+    this.#debounceMs = options.debounceMs ?? 50;
+    this.#releaseDelayMs = options.releaseDelayMs ?? 2_000;
+    this.#heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 45_000;
+    this.#reconnect = options.reconnectDelayMs ?? { min: 500, max: 15_000 };
+    this.#onError = options.onError ?? (() => {});
   }
 
-  get topics(): readonly string[] {
-    return [...this.#topicReferences.keys()].sort();
-  }
-
-  get state(): ConnectionState {
+  get state(): LiveState {
     return this.#state;
   }
 
-  registerTopics(topics: Iterable<string>): TopicRegistration {
-    if (this.#closed) throw new Error("SSE Query Bridge client is closed");
-    const generation = this.#generation;
-    const registered = [...new Set(topics)].map(validateTopic);
-    for (const topic of registered) this.#topicReferences.set(topic, (this.#topicReferences.get(topic) ?? 0) + 1);
-    if (registered.length) this.#scheduleReconnect();
-
-    let active = true;
-    return { dispose: () => {
-      if (!active) return;
-      active = false;
-      if (generation !== this.#generation) return;
-      for (const topic of registered) {
-        const count = this.#topicReferences.get(topic);
-        if (count === 1) this.#topicReferences.delete(topic);
-        else if (count) this.#topicReferences.set(topic, count - 1);
-      }
-      if (registered.length) this.#scheduleReconnect();
-    } };
+  watch({ token }: LiveToken): () => void {
+    if (this.#state === "closed") throw new Error("Live client is closed");
+    const entry = this.#tokens.get(token);
+    if (entry) entry.refs++;
+    else {
+      this.#tokens.set(token, { refs: 1, covered: false });
+      this.#schedule(this.#debounceMs);
+    }
+    let watching = true;
+    return () => {
+      if (!watching) return;
+      watching = false;
+      const current = this.#tokens.get(token);
+      if (!current || --current.refs > 0) return;
+      this.#tokens.delete(token);
+      if (this.#state !== "closed") this.#schedule(this.#releaseDelayMs);
+    };
   }
 
-  /** Listener failures are reported through `onError` and isolated. */
-  subscribeEvents(listener: BridgeEventListener): () => void {
-    this.#eventListeners.add(listener);
-    return () => this.#eventListeners.delete(listener);
+  onInvalidate(listener: InvalidateListener): () => void {
+    this.#invalidateListeners.add(listener);
+    return () => this.#invalidateListeners.delete(listener);
   }
 
-  /** Listener failures are reported through `onError` and isolated. */
-  subscribeResync(listener: ResyncListener): () => void {
-    this.#resyncListeners.add(listener);
-    return () => this.#resyncListeners.delete(listener);
-  }
-
-  /** Listener failures are reported through `onError` and isolated. */
-  subscribeState(listener: (state: ConnectionState) => void): () => void {
+  onStateChange(listener: StateListener): () => void {
     this.#stateListeners.add(listener);
     return () => this.#stateListeners.delete(listener);
   }
 
+  invalidate(tags: readonly string[]): void {
+    const valid = tags.filter((tag) => TAG.test(tag));
+    if (valid.length) this.#notify(this.#invalidateListeners, valid);
+  }
+
   close(): void {
-    if (this.#closed) return;
-    this.#closed = true;
-    this.#generation++;
-    if (this.#reconnectTimer) clearTimeout(this.#reconnectTimer);
-    this.#source?.close();
-    this.#source = undefined;
-    this.#topicReferences.clear();
+    if (this.#state === "closed") return;
+    this.#clearTimer();
+    this.#pending?.abort.abort();
+    this.#active?.abort.abort();
+    this.#pending = this.#active = undefined;
+    this.#tokens.clear();
     this.#setState("closed");
   }
 
-  #scheduleReconnect(): void {
-    if (this.#reconnectTimer) clearTimeout(this.#reconnectTimer);
-    this.#reconnectTimer = setTimeout(() => {
-      this.#reconnectTimer = undefined;
-      this.#reconnect();
-    }, 0);
+  #schedule(delayMs: number): void {
+    const due = Date.now() + delayMs;
+    if (this.#timer !== undefined && this.#timerDue <= due) return;
+    this.#clearTimer();
+    this.#timerDue = due;
+    this.#timer = setTimeout(() => {
+      this.#timer = undefined;
+      this.#timerDue = Infinity;
+      this.#reconcile();
+    }, delayMs);
   }
 
-  #reconnect(): void {
-    this.#source?.close();
-    this.#source = undefined;
-    if (!this.#topicReferences.size || this.#closed) {
-      this.#setState("closed");
+  #clearTimer(): void {
+    if (this.#timer !== undefined) clearTimeout(this.#timer);
+    this.#timer = undefined;
+    this.#timerDue = Infinity;
+  }
+
+  /** Makes the stream match the watched tokens: open-before-close, so coverage never lapses. */
+  #reconcile(): void {
+    if (this.#state === "closed") return;
+    if (!this.#tokens.size) {
+      this.#pending?.abort.abort();
+      this.#active?.abort.abort();
+      this.#pending = this.#active = undefined;
+      this.#attempt = 0;
+      this.#setState("idle");
       return;
     }
-    this.#setState("connecting");
-    const url = new URL(this.#options.url, globalThis.location?.href ?? "http://localhost");
-    url.searchParams.set(this.#options.topicsParameter, this.topics.join(","));
-    const source = this.#options.eventSourceFactory
-      ? this.#options.eventSourceFactory(relativeIfConfigured(this.#options.url, url))
-      : new EventSource(relativeIfConfigured(this.#options.url, url));
-    source.addEventListener("open", () => this.#setState("open"));
-    source.addEventListener("ready", (event) => this.#handleReady(event as MessageEvent<string>));
-    source.addEventListener("invalidate", (event) => this.#handleInvalidate(event as MessageEvent<string>));
-    source.addEventListener("error", (error) => {
-      this.#setState("degraded");
-      this.#options.onError?.(error);
-    });
-    this.#source = source;
+    const wanted = new Set(this.#tokens.keys());
+    if (this.#pending && sameSet(this.#pending.tokens, wanted)) return;
+    if (!this.#pending && this.#active && sameSet(this.#active.tokens, wanted)) return;
+    this.#pending?.abort.abort();
+
+    const covered: string[] = [];
+    const fresh: string[] = [];
+    for (const [token, entry] of this.#tokens) (entry.covered && this.#active ? covered : fresh).push(token);
+    const stream: Stream = { tokens: wanted, abort: new AbortController(), ready: false };
+    this.#pending = stream;
+    if (!this.#active) this.#setState(this.#state === "reconnecting" ? "reconnecting" : "connecting");
+    void this.#run(stream, covered, fresh);
   }
 
-  #handleReady(message: MessageEvent<string>): void {
+  async #run(stream: Stream, covered: string[], fresh: string[]): Promise<void> {
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const resetWatchdog = () => {
+      if (watchdog !== undefined) clearTimeout(watchdog);
+      watchdog = setTimeout(() => stream.abort.abort(new Error("Live stream heartbeat timed out")), this.#heartbeatTimeoutMs);
+    };
     try {
-      const value = JSON.parse(message.data) as unknown;
-      if (!isRecord(value) || value.version !== 1) throw new TypeError("Invalid ready event");
-      this.#notify(this.#resyncListeners, this.topics);
+      resetWatchdog();
+      const response = await this.#fetch(this.#url, {
+        method: "POST",
+        headers: { ...this.#headers(), "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify({ v: 2, covered, fresh }),
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: stream.abort.signal,
+      });
+      if (!response.ok || !response.body) throw new Error(`Live stream failed with HTTP ${response.status}`);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      const parser = new SseParser((event, data) => this.#handle(stream, event, data));
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        resetWatchdog();
+        parser.push(decoder.decode(value, { stream: true }));
+      }
+      throw new Error("Live stream ended");
     } catch (error) {
-      this.#options.onError?.(error);
+      if (stream.abort.signal.aborted && stream.abort.signal.reason?.name === "AbortError") return;
+      if (stream !== this.#active && stream !== this.#pending) return;
+      this.#onError(stream.abort.signal.aborted ? stream.abort.signal.reason : error);
+      this.#lost(stream);
+    } finally {
+      if (watchdog !== undefined) clearTimeout(watchdog);
     }
   }
 
-  #handleInvalidate(message: MessageEvent<string>): void {
+  #handle(stream: Stream, event: string, data: string): void {
+    if (stream !== this.#active && stream !== this.#pending) return;
     try {
-      const value = JSON.parse(message.data) as unknown;
-      if (!isBridgeEvent(value) || message.lastEventId !== value.id) throw new TypeError("Invalid invalidate event");
-      this.#notify(this.#eventListeners, value);
+      if (event === "ready") {
+        const value = JSON.parse(data) as { v?: unknown; rejected?: unknown };
+        if (value.v !== 2) throw new TypeError(`Unsupported live protocol version: ${String(value.v)}`);
+        this.#ready(stream);
+        if (typeof value.rejected === "number" && value.rejected > 0)
+          this.#onError(new Error(`${value.rejected} live token(s) were rejected; their queries will refetch`));
+      } else if (event === "invalidate" && stream.ready) {
+        const value = JSON.parse(data) as { tags?: unknown };
+        if (!Array.isArray(value.tags)) throw new TypeError("Invalid invalidate event");
+        this.invalidate(value.tags.filter((tag): tag is string => typeof tag === "string"));
+      }
     } catch (error) {
-      this.#options.onError?.(error);
+      this.#onError(error);
     }
   }
 
-  #setState(state: ConnectionState): void {
+  #ready(stream: Stream): void {
+    if (stream !== this.#pending) return;
+    stream.ready = true;
+    const previous = this.#active;
+    this.#active = stream;
+    this.#pending = undefined;
+    previous?.abort.abort();
+    let missing = false;
+    for (const [token, entry] of this.#tokens) {
+      if (stream.tokens.has(token)) entry.covered = true;
+      else missing = true;
+    }
+    this.#attempt = 0;
+    this.#setState("live");
+    if (missing) this.#schedule(this.#debounceMs);
+  }
+
+  #lost(stream: Stream): void {
+    if (stream === this.#active) {
+      // Coverage lapsed: everything goes back as fresh, so the server catches it up.
+      this.#active = undefined;
+      for (const entry of this.#tokens.values()) entry.covered = false;
+      this.#pending?.abort.abort();
+      this.#pending = undefined;
+    } else if (stream === this.#pending) {
+      this.#pending = undefined;
+    } else return;
+    if (!this.#active) this.#setState("reconnecting");
+    const base = Math.min(this.#reconnect.max, this.#reconnect.min * 2 ** this.#attempt++);
+    this.#clearTimer();
+    this.#schedule(base / 2 + Math.random() * (base / 2));
+  }
+
+  #setState(state: LiveState): void {
     if (state === this.#state) return;
     this.#state = state;
     this.#notify(this.#stateListeners, state);
@@ -165,45 +315,14 @@ export class SseQueryBridgeClient {
       try {
         listener(value);
       } catch (error) {
-        this.#options.onError?.(error);
+        this.#onError(error);
       }
     }
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isBridgeEvent(value: unknown): value is BridgeEvent {
-  if (!isRecord(value)) return false;
-  return value.version === 1 && typeof value.id === "string" && isValidId(value.id)
-    && typeof value.topic === "string" && TOPIC.test(value.topic)
-    && typeof value.occurredAt === "string" && isValidInstant(value.occurredAt);
-}
-
-function isValidId(id: string): boolean {
-  return id.length <= 128 && id.trim().length > 0 && !/[\r\n\0]/.test(id);
-}
-
-function isValidInstant(value: string): boolean {
-  const match = INSTANT.exec(value);
-  if (!match) return false;
-  const date = new Date(value);
-  return !Number.isNaN(date.getTime())
-    && date.getUTCFullYear() === Number(value.slice(0, 4))
-    && date.getUTCMonth() + 1 === Number(value.slice(5, 7))
-    && date.getUTCDate() === Number(value.slice(8, 10))
-    && date.getUTCHours() === Number(value.slice(11, 13))
-    && date.getUTCMinutes() === Number(value.slice(14, 16))
-    && date.getUTCSeconds() === Number(value.slice(17, 19));
-}
-
-function validateTopic(topic: string): string {
-  if (!TOPIC.test(topic)) throw new TypeError(`Invalid topic: ${topic}`);
-  return topic;
-}
-
-function relativeIfConfigured(configured: string, url: URL): string {
-  return configured.startsWith("/") ? `${url.pathname}${url.search}${url.hash}` : url.toString();
+function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const value of a) if (!b.has(value)) return false;
+  return true;
 }

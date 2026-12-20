@@ -7,6 +7,8 @@ app:
 
 sse-query-bridge:
   provider: redis
+  # Every instance must share the secret: a token signed by one instance is verified by the other.
+  secret: ${SSE_QUERY_BRIDGE_SECRET:demo-only-secret-change-me-0123456789}
   connection-timeout: 30m
 
 logging:

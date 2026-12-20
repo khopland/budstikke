@@ -1,78 +1,160 @@
-import type { QueryClient } from "@tanstack/query-core";
-import type { SseQueryBridgeClient } from "@khopland/sse-query-bridge";
-import { describe, expect, it, vi } from "vitest";
-import { createTanStackBridge } from "./index.js";
+import { QueryClient, QueryObserver } from "@tanstack/query-core";
+import type { InvalidateListener, Live, LiveToken } from "@khopland/sse-query-bridge";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createLiveQueries, LiveHttpError } from "./index.js";
 
-describe("createTanStackBridge", () => {
-  it("reference-counts mappings and invalidates exact active keys", () => {
-    const harness = clientHarness();
-    const invalidateQueries = vi.fn(() => Promise.resolve());
-    const bridge = createTanStackBridge(harness.client, { invalidateQueries } as unknown as QueryClient);
-    const first = bridge.register({ topic: "orders", queryKey: ["orders", { status: "open" }] });
-    const second = bridge.register({ topic: "orders", queryKey: ["orders", { status: "open" }] });
-    const customers = bridge.register({ topic: "customers", queryKey: ["customers"] });
+function fakeLive() {
+  const watched = new Map<string, number>();
+  const listeners = new Set<InvalidateListener>();
+  const live: Live = {
+    state: "live",
+    watch(token: LiveToken) {
+      watched.set(token.token, (watched.get(token.token) ?? 0) + 1);
+      let active = true;
+      return () => {
+        if (!active) return;
+        active = false;
+        const count = watched.get(token.token)! - 1;
+        if (count) watched.set(token.token, count);
+        else watched.delete(token.token);
+      };
+    },
+    onInvalidate(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    onStateChange: () => () => {},
+    invalidate(tags) {
+      for (const listener of listeners) listener(tags);
+    },
+    close: () => {},
+  };
+  return { live, watched, listeners };
+}
 
-    expect(harness.registerTopics).toHaveBeenCalledTimes(2);
-    harness.event({ version: 1, id: "1", topic: "orders", occurredAt: "2026-01-01T00:00:00Z" });
-    expect(invalidateQueries).toHaveBeenCalledOnce();
-    expect(invalidateQueries).toHaveBeenLastCalledWith({ queryKey: ["orders", { status: "open" }], exact: true });
+function response(body: unknown, headers: Record<string, string> = {}, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
+}
 
-    first.dispose();
-    harness.event({ version: 1, id: "2", topic: "orders", occurredAt: "2026-01-01T00:00:01Z" });
-    expect(invalidateQueries).toHaveBeenCalledTimes(2);
-    second.dispose();
-    expect(harness.topicDisposals[0]).toHaveBeenCalledOnce();
-    harness.event({ version: 1, id: "3", topic: "orders", occurredAt: "2026-01-01T00:00:02Z" });
-    expect(invalidateQueries).toHaveBeenCalledTimes(2);
-    customers.dispose();
+/** A server whose responses carry a new token on every read, like the real one. */
+function fakeApi() {
+  let version = 0;
+  const reads = new Map<string, number>();
+  const fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    reads.set(url, (reads.get(url) ?? 0) + 1);
+    const tag = url.split("/").at(-1)!;
+    return response({ url, read: reads.get(url) }, { "Live-Tags": `${tag} shared`, "Live-Token": `${tag}#${++version}` });
+  });
+  return { fetch: fetch as unknown as typeof globalThis.fetch, reads, calls: fetch };
+}
+
+describe("createLiveQueries", () => {
+  const clients: QueryClient[] = [];
+  afterEach(() => clients.splice(0).forEach((client) => client.clear()));
+
+  function setup() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    clients.push(queryClient);
+    const { live, watched, listeners } = fakeLive();
+    const api = fakeApi();
+    const liveQueries = createLiveQueries(live, queryClient, { fetch: api.fetch });
+    return { queryClient, live, watched, listeners, api, liveQueries };
+  }
+
+  it("watches the token of each query's latest response and refetches on its tags", async () => {
+    const { queryClient, live, watched, api, liveQueries } = setup();
+    const observer = new QueryObserver(queryClient, liveQueries.query(["list", 1], "/api/list:1"));
+    const unsubscribe = observer.subscribe(() => {});
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toEqual({ url: "/api/list:1", read: 1 }));
+    expect([...watched.keys()]).toEqual(["list:1#1"]);
+
+    live.invalidate(["list:2"]);
+    live.invalidate(["list:1"]);
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toEqual({ url: "/api/list:1", read: 2 }));
+    expect(api.reads.get("/api/list:1")).toBe(2);
+    expect([...watched.keys()]).toEqual(["list:1#2"]);
+    unsubscribe();
   });
 
-  it("invalidates each active mapping once on resync and disposes cleanly", () => {
-    const harness = clientHarness();
-    const invalidateQueries = vi.fn(() => Promise.resolve());
-    const bridge = createTanStackBridge(harness.client, { invalidateQueries } as unknown as QueryClient);
-    bridge.register({ topic: "orders", queryKey: ["orders"] });
-    bridge.register({ topic: "orders", queryKey: ["orders", 42] });
-    bridge.register({ topic: "orders", queryKey: ["orders"] });
+  it("invalidates only queries whose token named the tag, including inactive ones", async () => {
+    const { queryClient, live, liveQueries } = setup();
+    await queryClient.fetchQuery(liveQueries.query(["a"], "/api/a"));
+    await queryClient.fetchQuery(liveQueries.query(["b"], "/api/b"));
 
-    harness.resync(["orders"]);
-    expect(invalidateQueries).toHaveBeenCalledTimes(2);
-    expect(invalidateQueries).toHaveBeenNthCalledWith(1, { queryKey: ["orders"], exact: true });
-    expect(invalidateQueries).toHaveBeenNthCalledWith(2, { queryKey: ["orders", 42], exact: true });
+    live.invalidate(["a"]);
+    expect(queryClient.getQueryState(["a"])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(["b"])?.isInvalidated).toBe(false);
 
-    bridge.dispose();
-    bridge.dispose();
-    expect(harness.unsubscribeEvents).toHaveBeenCalledOnce();
-    expect(harness.unsubscribeResync).toHaveBeenCalledOnce();
-    expect(harness.topicDisposals[0]).toHaveBeenCalledOnce();
-    expect(() => bridge.register({ topic: "orders", queryKey: ["orders"] })).toThrow("disposed");
+    live.invalidate(["shared"]);
+    expect(queryClient.getQueryState(["b"])?.isInvalidated).toBe(true);
+  });
+
+  it("releases tokens when queries leave the cache and on dispose", async () => {
+    const { queryClient, watched, listeners, liveQueries } = setup();
+    await queryClient.fetchQuery(liveQueries.query(["a"], "/api/a"));
+    await queryClient.fetchQuery(liveQueries.query(["b"], "/api/b"));
+    expect(watched.size).toBe(2);
+
+    queryClient.removeQueries({ queryKey: ["a"] });
+    expect([...watched.keys()]).toEqual(["b#2"]);
+
+    liveQueries.dispose();
+    liveQueries.dispose();
+    expect(watched.size).toBe(0);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("stops watching when a later response has no token", async () => {
+    const { queryClient, watched, liveQueries } = setup();
+    let live = true;
+    const queryFn = liveQueries.queryFn(async () =>
+      response("x", live ? { "Live-Tags": "a", "Live-Token": "a#1" } : {}));
+    await queryClient.fetchQuery({ queryKey: ["a"], queryFn });
+    expect(watched.size).toBe(1);
+
+    live = false;
+    await queryClient.fetchQuery({ queryKey: ["a"], queryFn, staleTime: 0 });
+    expect(watched.size).toBe(0);
+  });
+
+  it("throws LiveHttpError for failed responses without tracking", async () => {
+    const { queryClient, watched, liveQueries } = setup();
+    const queryFn = liveQueries.queryFn(async () => response({}, { "Live-Tags": "a", "Live-Token": "t" }, 500));
+    const failure = await queryClient.fetchQuery({ queryKey: ["a"], queryFn }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(LiveHttpError);
+    expect((failure as LiveHttpError).status).toBe(500);
+    expect(watched.size).toBe(0);
+  });
+
+  it("fetch applies Live-Invalidated from mutation responses at once", async () => {
+    const queryClient = new QueryClient();
+    clients.push(queryClient);
+    const { live } = fakeLive();
+    const wired = createLiveQueries(live, queryClient, {
+      fetch: (async (input: RequestInfo | URL) => String(input) === "/api/a"
+        ? response({}, { "Live-Tags": "a", "Live-Token": "a#9" })
+        : response("ok", { "Live-Invalidated": "a" })) as typeof fetch,
+    });
+    await queryClient.fetchQuery({ ...wired.query(["a"], "/api/a"), staleTime: 0 });
+    const result = await wired.fetch("/api/a/items", { method: "POST" });
+    expect(await result.json()).toBe("ok");
+    expect(queryClient.getQueryState(["a"])?.isInvalidated).toBe(true);
+    wired.dispose();
+  });
+
+  it("track records tokens for query functions that fetch on their own", async () => {
+    const { queryClient, watched, live, liveQueries } = setup();
+    await queryClient.fetchQuery({
+      queryKey: ["custom"],
+      queryFn: async () => {
+        queueMicrotask(() => liveQueries.track(["custom"], { tags: ["custom"], token: "c#1" }));
+        return "value";
+      },
+    });
+    await Promise.resolve();
+    expect([...watched.keys()]).toEqual(["c#1"]);
+    live.invalidate(["custom"]);
+    expect(queryClient.getQueryState(["custom"])?.isInvalidated).toBe(true);
   });
 });
-
-function clientHarness() {
-  type Event = { readonly version: 1; readonly id: string; readonly topic: string; readonly occurredAt: string };
-  let event!: (value: Event) => void;
-  let resync!: (topics: readonly string[]) => void;
-  const topicDisposals: ReturnType<typeof vi.fn>[] = [];
-  const unsubscribeEvents = vi.fn();
-  const unsubscribeResync = vi.fn();
-  const registerTopics = vi.fn(() => {
-    const dispose = vi.fn();
-    topicDisposals.push(dispose);
-    return { dispose };
-  });
-  const client = {
-    subscribeEvents: vi.fn((listener: (value: Event) => void) => { event = listener; return unsubscribeEvents; }),
-    subscribeResync: vi.fn((listener: (topics: readonly string[]) => void) => { resync = listener; return unsubscribeResync; }),
-    registerTopics,
-  } as unknown as SseQueryBridgeClient;
-  return {
-    client,
-    event: (value: Event) => event(value),
-    resync: (topics: readonly string[]) => resync(topics),
-    registerTopics,
-    topicDisposals,
-    unsubscribeEvents,
-    unsubscribeResync,
-  };
-}

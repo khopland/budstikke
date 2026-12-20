@@ -40,9 +40,9 @@ try {
   await writeFile(join(nodeConsumer, "package.json"), JSON.stringify({ type: "module", private: true }));
   run("npm", ["install", "--ignore-scripts", ...tarballs], nodeConsumer);
   await writeFile(join(nodeConsumer, "index.mjs"), [
-    'import { SseQueryBridgeClient } from "@khopland/sse-query-bridge";',
-    'import { createTanStackBridge } from "@khopland/sse-query-bridge-tanstack";',
-    'if (typeof SseQueryBridgeClient !== "function" || typeof createTanStackBridge !== "function") process.exit(1);',
+    'import { createLive } from "@khopland/sse-query-bridge";',
+    'import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";',
+    'if (typeof createLive !== "function" || typeof createLiveQueries !== "function") process.exit(1);',
   ].join("\n"));
   run("node", ["index.mjs"], nodeConsumer);
 
@@ -51,15 +51,15 @@ try {
   await writeFile(join(viteConsumer, "package.json"), JSON.stringify({ type: "module", private: true }));
   await writeFile(join(viteConsumer, "index.html"), '<script type="module" src="/src.js"></script>');
   await writeFile(join(viteConsumer, "src.js"), [
-    'import { SseQueryBridgeClient } from "@khopland/sse-query-bridge";',
-    'import { createTanStackBridge } from "@khopland/sse-query-bridge-tanstack";',
-    'console.log(SseQueryBridgeClient, createTanStackBridge);',
+    'import { createLive } from "@khopland/sse-query-bridge";',
+    'import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";',
+    'console.log(createLive, createLiveQueries);',
   ].join("\n"));
   run("npm", ["install", "--ignore-scripts", "vite@7.3.6", ...tarballs], viteConsumer);
   run("npx", ["vite", "build"], viteConsumer);
 
   const adapter = await readFile(join(root, "packages/tanstack-query/dist/index.js"), "utf8");
-  if (!adapter.includes('from "@tanstack/query-core"')) throw new Error("TanStack Query was bundled unexpectedly");
+  if (/class Query(Client|Cache)\b/.test(adapter)) throw new Error("TanStack Query was bundled unexpectedly");
   console.log("Package tarballs, Node ESM import, and Vite bundle verified.");
 } finally {
   await rm(temporary, { recursive: true, force: true });
