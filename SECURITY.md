@@ -21,9 +21,9 @@ The host application owns authentication. Subscriptions need no separate authori
 accepts a tag only with a token the server signed for the current subject, and a token is only
 issued in the response of a query that subject was allowed to run.
 
-- Protect `POST /sse-query-bridge/live` with the same authentication as the rest of the API. Prefer
+- Protect `POST /budstikke/live` with the same authentication as the rest of the API. Prefer
   same-origin HTTPS and secure, HttpOnly cookies.
-- Keep `sse-query-bridge.secret` secret, at least 32 random bytes, and the same on every node. Anyone
+- Keep `budstikke.secret` secret, at least 32 random bytes, and the same on every node. Anyone
   holding it can mint tokens for any subject. Rotating it invalidates every token; clients recover by
   refetching.
 - Tokens are bound to the subject from `LiveSubjectResolver` (by default the principal name, or the

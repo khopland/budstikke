@@ -1,12 +1,12 @@
 # Operations
 
-All settings live under `sse-query-bridge`:
+All settings live under `budstikke`:
 
 | Property | Default | Meaning |
 | --- | --- | --- |
 | `provider` | `memory` | `memory` (single node) or `redis`. A custom `LiveBus` bean replaces either. |
 | `secret` | random per process | Token secret, at least 32 bytes, shared by every node. Required unless the bus is in-memory. |
-| `endpoint` | `/sse-query-bridge/live` | The stream endpoint. |
+| `endpoint` | `/budstikke/live` | The stream endpoint. |
 | `token-ttl` | `12h` | How long a token can subscribe. An expired token makes its query refetch. |
 | `catch-up-window` | `60s` | How long each node remembers invalidations for [catch-up](protocol-v2.md#catch-up). |
 | `clock-skew` | `2s` | Margin for clock differences between nodes. Errs towards extra refetches. |
@@ -16,7 +16,7 @@ All settings live under `sse-query-bridge`:
 | `max-connections` | `1000` | Streams per node. A safety ceiling, not a measured capacity. |
 | `max-tokens-per-stream` / `max-tags-per-token` / `max-tags-per-stream` | `256` / `64` / `1024` | Request limits. |
 | `max-request-bytes` | `262144` | Largest subscribe request body. |
-| `redis.channel` | `sse-query-bridge:invalidations` | Redis Pub/Sub channel. |
+| `redis.channel` | `budstikke:invalidations` | Redis Pub/Sub channel. |
 | `redis.max-message-bytes` | `65536` | Larger inbound Redis messages are dropped before decoding. |
 
 ## Reverse proxy
@@ -52,16 +52,16 @@ Registered when the application has a `MeterRegistry`; names are experimental.
 
 | Instrument | Type | Meaning |
 | --- | --- | --- |
-| `sse.query.bridge.streams.active` | Gauge | Open streams on this node. |
-| `sse.query.bridge.streams.opened` / `.closed` | Counters | Lifetime streams. |
-| `sse.query.bridge.streams.dropped` | Counter | Streams closed after a write failure. |
-| `sse.query.bridge.invalidations.published` | Counter | Sets published through `Live.invalidate`. |
-| `sse.query.bridge.invalidations.publish.failures` | Counter | Publishes the bus refused. The caller is never failed for this. |
-| `sse.query.bridge.invalidations.delivered` | Counter | `invalidate` events written to streams. |
-| `sse.query.bridge.tokens.rejected` | Counter | Invalid tokens presented on subscribe. A sudden rise usually means a secret mismatch between nodes. |
-| `sse.query.bridge.redis.state` | Gauge | 0 connecting, 1 up, 2 degraded, 3 closed. |
-| `sse.query.bridge.redis.events.published` / `.delivered` | Counters | Redis publishes, and messages received from other nodes. |
-| `sse.query.bridge.redis.failures` | Counter | Redis publish, subscription or inbound-message failures. |
+| `budstikke.streams.active` | Gauge | Open streams on this node. |
+| `budstikke.streams.opened` / `.closed` | Counters | Lifetime streams. |
+| `budstikke.streams.dropped` | Counter | Streams closed after a write failure. |
+| `budstikke.invalidations.published` | Counter | Sets published through `Live.invalidate`. |
+| `budstikke.invalidations.publish.failures` | Counter | Publishes the bus refused. The caller is never failed for this. |
+| `budstikke.invalidations.delivered` | Counter | `invalidate` events written to streams. |
+| `budstikke.tokens.rejected` | Counter | Invalid tokens presented on subscribe. A sudden rise usually means a secret mismatch between nodes. |
+| `budstikke.redis.state` | Gauge | 0 connecting, 1 up, 2 degraded, 3 closed. |
+| `budstikke.redis.events.published` / `.delivered` | Counters | Redis publishes, and messages received from other nodes. |
+| `budstikke.redis.failures` | Counter | Redis publish, subscription or inbound-message failures. |
 
 ## First responses
 

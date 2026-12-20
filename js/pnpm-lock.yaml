@@ -53,10 +53,10 @@ importers:
 
   ../examples/redis/frontend:
     dependencies:
-      '@khopland/sse-query-bridge':
+      '@khopland/budstikke':
         specifier: workspace:*
         version: link:../../../js/packages/core
-      '@khopland/sse-query-bridge-tanstack':
+      '@khopland/budstikke-tanstack':
         specifier: workspace:*
         version: link:../../../js/packages/tanstack-query
       '@tanstack/react-query':
@@ -93,10 +93,10 @@ importers:
 
   ../examples/simple-mvc-in-memory/frontend:
     dependencies:
-      '@khopland/sse-query-bridge':
+      '@khopland/budstikke':
         specifier: workspace:*
         version: link:../../../js/packages/core
-      '@khopland/sse-query-bridge-tanstack':
+      '@khopland/budstikke-tanstack':
         specifier: workspace:*
         version: link:../../../js/packages/tanstack-query
       '@tanstack/react-query':
@@ -145,7 +145,7 @@ importers:
 
   packages/tanstack-query:
     devDependencies:
-      '@khopland/sse-query-bridge':
+      '@khopland/budstikke':
         specifier: workspace:*
         version: link:../core
       '@tanstack/query-core':

@@ -57,11 +57,11 @@ jobs:
       - name: Verify staged Maven artifacts in a clean consumer
         run: |
           mkdir -p maven-release-candidate/io/github/khopland
-          cp -R ~/.m2/repository/io/github/khopland/ssequerybridge maven-release-candidate/io/github/khopland/
+          cp -R ~/.m2/repository/io/github/khopland/budstikke maven-release-candidate/io/github/khopland/
           ./mvnw --batch-mode --no-transfer-progress -f release-consumer/java/pom.xml \
-            -Dmaven.repo.local="$RUNNER_TEMP/sse-query-bridge-consumer-m2" \
+            -Dmaven.repo.local="$RUNNER_TEMP/budstikke-consumer-m2" \
             -Dcandidate.repository="file://$GITHUB_WORKSPACE/maven-release-candidate" \
-            -Dsse-query-bridge.version="${GITHUB_REF_NAME#v}" \
+            -Dbudstikke.version="${GITHUB_REF_NAME#v}" \
             verify
       - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test
         working-directory: js
@@ -69,7 +69,7 @@ jobs:
         run: pnpm check:packages
         working-directory: js
         env:
-          SSE_QUERY_BRIDGE_PACK_DIR: ${{ github.workspace }}/npm-packages
+          BUDSTIKKE_PACK_DIR: ${{ github.workspace }}/npm-packages
       - uses: actions/upload-artifact@v7
         with:
           name: npm-release-${{ github.ref_name }}

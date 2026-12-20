@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
-import { createLive } from "@khopland/sse-query-bridge";
-import { createLiveQueries, type LiveQueries } from "@khopland/sse-query-bridge-tanstack";
+import { createLive } from "@khopland/budstikke";
+import { createLiveQueries, type LiveQueries } from "@khopland/budstikke-tanstack";
 import "./styles.css";
 
 type Todo = { id: number; title: string; completed: boolean };
@@ -26,7 +26,7 @@ function ServerPage({ server, onServerChange }: {
 }) {
   const [queryClient] = useState(() => new QueryClient());
   const [live] = useState(() => createLive({
-    url: `${server.baseUrl}/sse-query-bridge/live`,
+    url: `${server.baseUrl}/budstikke/live`,
     onError: (error) => console.warn(`[${server.id}] live updates`, error),
   }));
   const [liveQueries] = useState(() => createLiveQueries(live, queryClient));
@@ -115,7 +115,7 @@ function TodoPage({ server, liveQueries, connection, activity, log, onServerChan
       <span className={`status ${connection}`}>{connection}</span>
     </div>
     <p className="eyebrow">Spring Boot · Redis · React</p>
-    <h1>SSE Query Bridge</h1>
+    <h1>Budstikke</h1>
     <p className="intro">Open two tabs on different backends, then mutate a todo. Redis sends the
       invalidation to both app instances and each tab refetches through its own server.</p>
     <form onSubmit={(event) => { event.preventDefault(); if (title.trim()) add.mutate(title); }}>

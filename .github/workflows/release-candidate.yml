@@ -33,18 +33,18 @@ jobs:
         run: pnpm check:packages
         working-directory: js
         env:
-          SSE_QUERY_BRIDGE_PACK_DIR: ${{ github.workspace }}/release-candidate/npm
+          BUDSTIKKE_PACK_DIR: ${{ github.workspace }}/release-candidate/npm
       - name: Stage file-based Maven repository
         run: |
           mkdir -p release-candidate/maven/io/github/khopland
-          cp -R ~/.m2/repository/io/github/khopland/ssequerybridge release-candidate/maven/io/github/khopland/
+          cp -R ~/.m2/repository/io/github/khopland/budstikke release-candidate/maven/io/github/khopland/
       - name: Verify staged Maven artifacts in a clean consumer
         run: |
           BRIDGE_VERSION="$(./mvnw -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)"
           ./mvnw --batch-mode --no-transfer-progress -f release-consumer/java/pom.xml \
-            -Dmaven.repo.local="$RUNNER_TEMP/sse-query-bridge-consumer-m2" \
+            -Dmaven.repo.local="$RUNNER_TEMP/budstikke-consumer-m2" \
             -Dcandidate.repository="file://$GITHUB_WORKSPACE/release-candidate/maven" \
-            -Dsse-query-bridge.version="$BRIDGE_VERSION" \
+            -Dbudstikke.version="$BRIDGE_VERSION" \
             verify
       - uses: actions/upload-artifact@v7
         with:

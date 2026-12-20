@@ -6,16 +6,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Breaking:** renamed from SSE Query Bridge to Budstikke. Maven coordinates are now
+  `io.github.khopland.budstikke:budstikke-*`, Java packages `io.github.khopland.budstikke`, npm
+  packages `@khopland/budstikke` and `@khopland/budstikke-tanstack`, configuration properties
+  `budstikke.*`, metrics `budstikke.*` and the stream endpoint `/budstikke/live`.
 - **Breaking:** protocol v2 replaces protocol v1 entirely. Query responses report the tags they
   read (`Live-Tags`, signed `Live-Token`), browsers subscribe with a `POST` stream to
-  `/sse-query-bridge/live`, and invalidations carry tag sets. Frontends no longer map topics to
+  `/budstikke/live`, and invalidations carry tag sets. Frontends no longer map topics to
   query keys, and subscriptions need no access policy.
 - **Breaking:** Java API. `Live` (`reads`, `invalidate`) replaces `UpdateNotifier`; `LiveHub`,
   `LiveBus`, `InMemoryBus`, `TagTokens` and `Tags` replace `InvalidationEvent`,
   `InvalidationPublisher`, `InvalidationSubscriber`, `ExactTopicFanout` and `TopicAccessPolicy`;
   `RedisLiveBus` replaces `RedisPubSubTransport`. Multi-node deployments must set
-  `sse-query-bridge.secret`.
-- **Breaking:** JavaScript API. `createLive` replaces `SseQueryBridgeClient`; `createLiveQueries`
+  `budstikke.secret`.
+- **Breaking:** JavaScript API. `createLive` replaces `BudstikkeClient`; `createLiveQueries`
   replaces `createTanStackBridge`.
 - Catch-up: a write between a query's read and its subscription is reported when the stream opens,
   and lost streams reconnect with their tokens caught up instead of refetching everything.
@@ -49,5 +53,5 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Redis transport changed from Streams to non-durable Pub/Sub.
 
-[Unreleased]: https://github.com/khopland/sse-query-bridge/commits/main
-[0.2.0]: https://github.com/khopland/sse-query-bridge/compare/v0.1.2...v0.2.0
+[Unreleased]: https://github.com/khopland/budstikke/commits/main
+[0.2.0]: https://github.com/khopland/budstikke/compare/v0.1.2...v0.2.0

@@ -1,8 +1,8 @@
 spring:
   application:
-    name: sse-query-bridge-in-memory-example
+    name: budstikke-in-memory-example
 
-sse-query-bridge:
+budstikke:
   provider: memory
   connection-timeout: 30m
 

@@ -1,4 +1,7 @@
-# SSE Query Bridge
+# Budstikke
+
+A *budstikke* was the wooden baton passed from farm to farm in old Norway to carry a short message
+to everyone it concerned.
 
 Live HTTP queries for Spring MVC and TanStack Query. A query response says which **tags** it read,
 the browser subscribes to them over one Server-Sent Events stream, and a write that invalidates a
@@ -49,9 +52,9 @@ that lands between a query's read and its subscription is caught up, not lost.
 
 ## Repository layout
 
-- `java/sse-query-bridge-core`: transport-neutral engine (`LiveHub`, tag tokens, catch-up, the `LiveBus` contract)
-- `java/sse-query-bridge-spring-boot-starter`: the `Live` bean, the stream endpoint and auto-configuration
-- `java/sse-query-bridge-redis`: Redis Pub/Sub bus for multi-node deployments
+- `java/budstikke-core`: transport-neutral engine (`LiveHub`, tag tokens, catch-up, the `LiveBus` contract)
+- `java/budstikke-spring-boot-starter`: the `Live` bean, the stream endpoint and auto-configuration
+- `java/budstikke-redis`: Redis Pub/Sub bus for multi-node deployments
 - `js/packages/core`: framework-free browser client (`createLive`)
 - `js/packages/tanstack-query`: TanStack Query adapter (`createLiveQueries`)
 - `examples/simple-mvc-in-memory`: single-node Spring MVC + React example

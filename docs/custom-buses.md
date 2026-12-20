@@ -1,7 +1,7 @@
 # Custom buses
 
 A bus carries invalidated tags between nodes. Everything else (tokens, catch-up, streams) is
-handled by `LiveHub`, so a bus is small. Implement one interface from `sse-query-bridge-core`:
+handled by `LiveHub`, so a bus is small. Implement one interface from `budstikke-core`:
 
 ```java
 public interface LiveBus {
@@ -10,7 +10,7 @@ public interface LiveBus {
 }
 ```
 
-The [Redis bus](../java/sse-query-bridge-redis/src/main/java/io/github/khopland/ssequerybridge/redis/RedisLiveBus.java)
+The [Redis bus](../java/budstikke-redis/src/main/java/io/github/khopland/budstikke/redis/RedisLiveBus.java)
 is the reference implementation.
 
 ## Required behavior
@@ -77,8 +77,8 @@ Declare the bus as a bean; the starter backs off from its in-memory bus when a `
 BrokerBus brokerBus() { return new BrokerBus(); }
 ```
 
-A custom bus means more than one node, so the starter then requires `sse-query-bridge.secret`
-(at least 32 bytes, the same on every node). Do not set `sse-query-bridge.provider` to a custom
+A custom bus means more than one node, so the starter then requires `budstikke.secret`
+(at least 32 bytes, the same on every node). Do not set `budstikke.provider` to a custom
 name; it selects only the buses shipped here (`memory`, `redis`).
 
 ## Tests that prove a bus

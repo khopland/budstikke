@@ -1,15 +1,15 @@
-# @khopland/sse-query-bridge-tanstack
+# @khopland/budstikke-tanstack
 
-TanStack Query adapter for SSE Query Bridge. Each query watches the token from its latest response;
+TanStack Query adapter for Budstikke. Each query watches the token from its latest response;
 an invalidated tag invalidates exactly the queries whose token named it.
 
 ```bash
-pnpm add @khopland/sse-query-bridge @khopland/sse-query-bridge-tanstack
+pnpm add @khopland/budstikke @khopland/budstikke-tanstack
 ```
 
 ```ts
-import { createLive } from "@khopland/sse-query-bridge"
-import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack"
+import { createLive } from "@khopland/budstikke"
+import { createLiveQueries } from "@khopland/budstikke-tanstack"
 
 const live = createLive()
 const liveQueries = createLiveQueries(live, queryClient)

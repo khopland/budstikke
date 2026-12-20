@@ -1,8 +1,8 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
-import { createLive } from "@khopland/sse-query-bridge";
-import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";
+import { createLive } from "@khopland/budstikke";
+import { createLiveQueries } from "@khopland/budstikke-tanstack";
 import "./styles.css";
 
 type Todo = { id: number; title: string; completed: boolean };
@@ -40,7 +40,7 @@ function TodoPage() {
 
   return <main>
     <p className="eyebrow">Spring Boot · MVC · React</p>
-    <h1>SSE Query Bridge</h1>
+    <h1>Budstikke</h1>
     <p className="intro">Open this page in two tabs. The todo list query reads the
       <code>todos</code> tag; a mutation in either tab invalidates it, and both tabs refetch.</p>
     <p aria-live="polite">Live updates: {liveState}</p>

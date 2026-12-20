@@ -1,0 +1,158 @@
+package io.github.khopland.budstikke;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class LiveHubTest {
+    static final Instant START = Instant.parse("2026-12-20T12:00:00Z");
+    final MutableClock clock = new MutableClock(START);
+    final InMemoryBus bus = new InMemoryBus();
+    final LiveHub hub = LiveHub.builder(bus, TagTokensTest.SECRET).clock(clock).build();
+
+    @Test
+    void deliversLiveInvalidationsForSubscribedTagsOnly() {
+        var token = hub.token(Set.of("list:42"), "alice", clock.instant());
+        var sink = new RecordingSink();
+        var subscription = hub.open(List.of(token), List.of(), "alice", sink);
+
+        hub.publish(Set.of("list:42", "list:43"));
+        hub.publish(Set.of("list:43"));
+
+        assertThat(sink.events).containsExactly("ready:0", "list:42");
+        subscription.close();
+        hub.publish(Set.of("list:42"));
+        assertThat(sink.events).hasSize(2);
+        assertThat(hub.streamCount()).isZero();
+    }
+
+    @Test
+    void catchesUpAWriteThatLandedBetweenReadAndSubscribe() {
+        clock.advance(Duration.ofSeconds(10));
+        hub.publish(Set.of("list:43")); // before the read: not stale
+        clock.advance(Duration.ofSeconds(10));
+        var readAt = clock.instant();
+        clock.advance(Duration.ofMillis(5));
+        hub.publish(Set.of("list:42")); // commits while the query response is in flight
+        clock.advance(Duration.ofMillis(50));
+        var token = hub.token(Set.of("list:42", "list:43"), "alice", readAt);
+
+        var sink = new RecordingSink();
+        hub.open(List.of(), List.of(token), "alice", sink);
+
+        assertThat(sink.events).containsExactly("ready:0", "list:42");
+    }
+
+    @Test
+    void coveredTokensAreNotCaughtUp() {
+        var readAt = clock.instant();
+        clock.advance(Duration.ofMillis(5));
+        hub.publish(Set.of("list:42"));
+        var token = hub.token(Set.of("list:42"), "alice", readAt);
+
+        var sink = new RecordingSink();
+        hub.open(List.of(token), List.of(), "alice", sink);
+
+        assertThat(sink.events).containsExactly("ready:0");
+    }
+
+    @Test
+    void writesWithinClockSkewBeforeTheReadAreCaughtUp() {
+        clock.advance(Duration.ofSeconds(10));
+        hub.publish(Set.of("list:42"));
+        clock.advance(Duration.ofSeconds(1));
+        var token = hub.token(Set.of("list:42"), "alice", clock.instant()); // read on a node whose clock runs ahead
+
+        var sink = new RecordingSink();
+        hub.open(List.of(), List.of(token), "alice", sink);
+
+        assertThat(sink.events).containsExactly("ready:0", "list:42");
+    }
+
+    @Test
+    void tokensOlderThanTheHorizonAreStale() {
+        var token = hub.token(Set.of("list:42"), "alice", START.minusSeconds(30)); // read before this node started
+
+        var sink = new RecordingSink();
+        hub.open(List.of(), List.of(token), "alice", sink);
+
+        assertThat(sink.events).containsExactly("ready:0", "list:42");
+
+        clock.advance(Duration.ofMinutes(5));
+        var old = hub.token(Set.of("list:43"), "alice", clock.instant().minusSeconds(90));
+        var second = new RecordingSink();
+        hub.open(List.of(), List.of(old), "alice", second);
+        assertThat(second.events).containsExactly("ready:0", "list:43");
+    }
+
+    @Test
+    void invalidTokensAreRejectedAndTheirClaimedTagsReportedStale() {
+        var foreign = hub.token(Set.of("list:7"), "mallory", clock.instant());
+        var valid = hub.token(Set.of("list:42"), "alice", clock.instant());
+
+        var sink = new RecordingSink();
+        hub.open(List.of(valid), List.of(foreign, "garbage"), "alice", sink);
+        hub.publish(Set.of("list:7"));
+
+        assertThat(sink.events).containsExactly("ready:2", "list:7");
+    }
+
+    @Test
+    void enforcesLimits() {
+        var small = LiveHub.builder(new InMemoryBus(), TagTokensTest.SECRET).clock(clock)
+            .maxTokensPerStream(1).maxTagsPerStream(2).build();
+        var sink = new RecordingSink();
+
+        assertThatThrownBy(() -> small.open(List.of(), List.of(), "alice", sink)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> small.open(List.of("a"), List.of("b"), "alice", sink)).isInstanceOf(IllegalArgumentException.class);
+        var wide = small.token(Set.of("a", "b", "c"), "alice", clock.instant());
+        assertThatThrownBy(() -> small.open(List.of(wide), List.of(), "alice", sink)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(sink.events).isEmpty();
+    }
+
+    @Test
+    void aFailingSinkIsClosedWithoutAffectingOthers() {
+        var token = hub.token(Set.of("a"), "alice", clock.instant());
+        var healthy = new RecordingSink();
+        hub.open(List.of(token), List.of(), "alice", new LiveSink() {
+            @Override public void ready(int rejected) {}
+            @Override public void invalidate(Set<String> tags) { throw new IllegalStateException("boom"); }
+        });
+        hub.open(List.of(token), List.of(), "alice", healthy);
+
+        hub.publish(Set.of("a"));
+        hub.publish(Set.of("a"));
+
+        assertThat(healthy.events).containsExactly("ready:0", "a", "a");
+        assertThat(hub.streamCount()).isEqualTo(1);
+    }
+
+    @Test
+    void racingPublishersNeverSlipBetweenRegistrationAndCatchUp() throws Exception {
+        clock.advance(Duration.ofSeconds(10));
+        for (int round = 0; round < 200; round++) {
+            var readAt = clock.instant();
+            var token = hub.token(Set.of("race:" + round), "alice", readAt);
+            var sink = new RecordingSink();
+            String tag = "race:" + round;
+            var publisher = Thread.ofPlatform().start(() -> hub.publish(Set.of(tag)));
+            hub.open(List.of(), List.of(token), "alice", sink);
+            publisher.join();
+            assertThat(sink.events).as("round %d", round).contains(tag);
+        }
+    }
+
+    static final class RecordingSink implements LiveSink {
+        final List<String> events = Collections.synchronizedList(new ArrayList<>());
+        @Override public void ready(int rejected) { events.add("ready:" + rejected); }
+        @Override public void invalidate(Set<String> tags) { events.add(String.join(",", new java.util.TreeSet<>(tags))); }
+    }
+}

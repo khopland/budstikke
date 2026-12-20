@@ -1,14 +1,14 @@
 spring:
   application:
-    name: sse-query-bridge-example
+    name: budstikke-example
 
 app:
   instance-id: ${INSTANCE_ID:local}
 
-sse-query-bridge:
+budstikke:
   provider: redis
   # Every instance must share the secret: a token signed by one instance is verified by the other.
-  secret: ${SSE_QUERY_BRIDGE_SECRET:demo-only-secret-change-me-0123456789}
+  secret: ${BUDSTIKKE_SECRET:demo-only-secret-change-me-0123456789}
   connection-timeout: 30m
 
 logging:

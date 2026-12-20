@@ -4,20 +4,20 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>io.github.khopland.ssequerybridge.consumer</groupId>
+    <groupId>io.github.khopland.budstikke.consumer</groupId>
     <artifactId>release-consumer</artifactId>
     <version>1.0.0</version>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <sse-query-bridge.version>0.0.0-MISSING</sse-query-bridge.version>
-        <candidate.repository>file:///missing-sse-query-bridge-release-candidate</candidate.repository>
+        <budstikke.version>0.0.0-MISSING</budstikke.version>
+        <candidate.repository>file:///missing-budstikke-release-candidate</candidate.repository>
     </properties>
 
     <repositories>
         <repository>
-            <id>sse-query-bridge-release-candidate</id>
+            <id>budstikke-release-candidate</id>
             <url>${candidate.repository}</url>
             <releases><enabled>true</enabled><checksumPolicy>ignore</checksumPolicy></releases>
             <snapshots><enabled>true</enabled><checksumPolicy>ignore</checksumPolicy></snapshots>
@@ -26,14 +26,14 @@
 
     <dependencies>
         <dependency>
-            <groupId>io.github.khopland.ssequerybridge</groupId>
-            <artifactId>sse-query-bridge-spring-boot-starter</artifactId>
-            <version>${sse-query-bridge.version}</version>
+            <groupId>io.github.khopland.budstikke</groupId>
+            <artifactId>budstikke-spring-boot-starter</artifactId>
+            <version>${budstikke.version}</version>
         </dependency>
         <dependency>
-            <groupId>io.github.khopland.ssequerybridge</groupId>
-            <artifactId>sse-query-bridge-redis</artifactId>
-            <version>${sse-query-bridge.version}</version>
+            <groupId>io.github.khopland.budstikke</groupId>
+            <artifactId>budstikke-redis</artifactId>
+            <version>${budstikke.version}</version>
         </dependency>
     </dependencies>
 

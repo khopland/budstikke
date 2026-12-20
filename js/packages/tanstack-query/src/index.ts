@@ -1,5 +1,5 @@
 import type { QueryClient, QueryFunction, QueryFunctionContext, QueryKey } from "@tanstack/query-core";
-import { readInvalidated, readLiveToken, type Live, type LiveToken } from "@khopland/sse-query-bridge";
+import { readInvalidated, readLiveToken, type Live, type LiveToken } from "@khopland/budstikke";
 
 /** Thrown by live query functions for a non-2xx response. */
 export class LiveHttpError extends Error {

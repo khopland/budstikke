@@ -2,25 +2,25 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>io.github.khopland.ssequerybridge</groupId>
-    <artifactId>sse-query-bridge</artifactId>
+    <groupId>io.github.khopland.budstikke</groupId>
+    <artifactId>budstikke</artifactId>
     <version>0.3.0-SNAPSHOT</version>
     <relativePath>../../../java/pom.xml</relativePath>
   </parent>
-  <artifactId>sse-query-bridge-redis-example-backend</artifactId>
-  <name>SSE Query Bridge Redis example backend</name>
+  <artifactId>budstikke-redis-example-backend</artifactId>
+  <name>Budstikke Redis example backend</name>
   <properties>
     <spring-boot.version>4.2.1</spring-boot.version>
   </properties>
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>sse-query-bridge-spring-boot-starter</artifactId>
+      <artifactId>budstikke-spring-boot-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>sse-query-bridge-redis</artifactId>
+      <artifactId>budstikke-redis</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import type { InvalidateListener, Live, LiveToken } from "@khopland/sse-query-bridge";
+import type { InvalidateListener, Live, LiveToken } from "@khopland/budstikke";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLiveQueries, LiveHttpError } from "./index.js";
 

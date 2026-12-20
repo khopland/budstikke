@@ -1,14 +1,14 @@
-# SSE Query Bridge frontend packages
+# Budstikke frontend packages
 
 A pnpm workspace with two small, independently publishable packages:
 
-- `@khopland/sse-query-bridge`: the framework-free browser client. It keeps one stream open that
+- `@khopland/budstikke`: the framework-free browser client. It keeps one stream open that
   follows the tokens being watched.
-- `@khopland/sse-query-bridge-tanstack`: connects that client to a TanStack `QueryClient`.
+- `@khopland/budstikke-tanstack`: connects that client to a TanStack `QueryClient`.
 
 ```ts
-import { createLive } from "@khopland/sse-query-bridge";
-import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack";
+import { createLive } from "@khopland/budstikke";
+import { createLiveQueries } from "@khopland/budstikke-tanstack";
 
 const live = createLive();
 const liveQueries = createLiveQueries(live, queryClient);
