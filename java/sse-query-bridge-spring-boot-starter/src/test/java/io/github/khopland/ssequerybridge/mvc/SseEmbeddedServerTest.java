@@ -25,6 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
     classes = {SseEmbeddedServerTest.App.class, SseEmbeddedServerTest.Security.class},
     properties = {"sse-query-bridge.heartbeat-interval=20ms", "sse-query-bridge.connection-timeout=5s"})
 class SseEmbeddedServerTest {
+    /** SSE allows one optional space after the field colon; Spring's framing has used both forms. */
+    private static final String READY_DATA = "data: ?\\{\"version\":1\\}";
     @EnableAutoConfiguration static class App {}
     @LocalServerPort int port;
     @Autowired InvalidationPublisher publisher;
@@ -62,7 +64,8 @@ class SseEmbeddedServerTest {
                 text.append(reader.readLine()).append('\n');
             }
         }
-        assertThat(text).contains("event:ready", "data:{\"version\":1}", ":heartbeat", "id:event-1", "event:invalidate");
+        assertThat(text).contains("event:ready", ":heartbeat", "id:event-1", "event:invalidate");
+        assertThat(text.toString().lines()).anyMatch(line -> line.matches(READY_DATA));
         awaitConnections(0);
     }
 
@@ -77,7 +80,7 @@ class SseEmbeddedServerTest {
             var response = HttpClient.newHttpClient().send(request("tenant:acme/orders", "acme"), HttpResponse.BodyHandlers.ofInputStream());
             try (var reader = new BufferedReader(new InputStreamReader(response.body()))) {
                 assertThat(reader.readLine()).isEqualTo("event:ready");
-                assertThat(reader.readLine()).isEqualTo("data:{\"version\":1}");
+                assertThat(reader.readLine()).matches(READY_DATA);
             }
             awaitConnections(0);
         }

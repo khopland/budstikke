@@ -10,17 +10,17 @@ jobs:
   dry-run:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
-          version: 11.11.0
-      - uses: actions/setup-java@v4
+          version: 11.29.1
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: '**/pom.xml'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22.18.0'
           cache: pnpm
@@ -46,7 +46,7 @@ jobs:
             -Dcandidate.repository="file://$GITHUB_WORKSPACE/release-candidate/maven" \
             -Dsse-query-bridge.version="$BRIDGE_VERSION" \
             verify
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-candidate-${{ github.sha }}
           path: release-candidate
