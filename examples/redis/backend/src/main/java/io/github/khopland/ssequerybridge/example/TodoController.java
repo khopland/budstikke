@@ -1,6 +1,6 @@
 package io.github.khopland.ssequerybridge.example;
 
-import io.github.khopland.ssequerybridge.mvc.UpdateNotifier;
+import io.github.khopland.ssequerybridge.mvc.Live;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,15 +18,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class TodoController {
     private static final Logger LOG = LoggerFactory.getLogger(TodoController.class);
     private final RedisTodoRepository todos;
-    private final UpdateNotifier updates;
+    private final Live live;
 
-    public TodoController(RedisTodoRepository todos, UpdateNotifier updates) {
+    public TodoController(RedisTodoRepository todos, Live live) {
         this.todos = todos;
-        this.updates = updates;
+        this.live = live;
     }
 
     @GetMapping
     public List<Todo> all() {
+        live.reads("todos");
         var result = todos.all();
         LOG.info("Served {} todos", result.size());
         return result;
@@ -39,16 +40,16 @@ public class TodoController {
             throw new IllegalArgumentException("title must not be blank");
         }
         var todo = todos.add(request.title().trim());
-        var event = updates.invalidate("todos");
-        LOG.info("Added todo {} and published invalidation {}", todo.id(), event.id());
+        live.invalidate("todos");
+        LOG.info("Added todo {} and invalidated 'todos' on every instance", todo.id());
         return todo;
     }
 
     @PostMapping("/{id}/toggle")
     public Todo toggle(@PathVariable("id") long id) {
         var todo = todos.toggle(id).orElseThrow(() -> new TodoNotFoundException(id));
-        var event = updates.invalidate("todos");
-        LOG.info("Toggled todo {} and published invalidation {}", id, event.id());
+        live.invalidate("todos");
+        LOG.info("Toggled todo {} and invalidated 'todos' on every instance", id);
         return todo;
     }
 

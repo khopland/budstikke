@@ -1,7 +1,7 @@
 # Simple Spring MVC in-memory example
 
-This is the smallest complete example. One Spring Boot process keeps both the todos and the SSE
-invalidation fan-out in memory; no Redis or Docker is needed.
+This is the smallest complete example. One Spring Boot process keeps the todos and the live
+invalidations in memory; no Redis or Docker is needed.
 
 ## Run it
 
@@ -22,5 +22,5 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-Open <http://localhost:5173> in two tabs. Adding or toggling a todo in either tab publishes a
-`todos` invalidation, causing both TanStack Query caches to refetch.
+Open <http://localhost:5173> in two tabs. `GET /api/todos` reports that it read the `todos` tag;
+adding or toggling a todo invalidates it, and both tabs refetch. The frontend never names the tag.

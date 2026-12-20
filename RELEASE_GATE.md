@@ -10,7 +10,7 @@ record remains available in Git history; its results do not approve a v1 candida
   vulnerabilities.
 - [ ] Every promised Java, Spring Boot, Node, TanStack Query, Redis, and browser row passes on the
   exact release commit. Untested rows are removed from `docs/compatibility.md`.
-- [ ] A real-ingress test records immediate `ready` delivery, heartbeat behavior, p50/p95/p99
+- [ ] A real-ingress test records immediate `ready` delivery, heartbeat behavior, stream-swap churn, p50/p95/p99
   invalidation latency, heap/RSS, CPU, file descriptors, queue drops, reconnect churn, and cleanup
   at the advertised connection cap.
 - [ ] One application outside this repository installs both ecosystems' candidate artifacts and
@@ -23,16 +23,16 @@ record remains available in Git history; its results do not approve a v1 candida
 - [ ] Signing, checksums, SBOM, provenance, partial-publish recovery, and post-publish verification
   have each been exercised in a dry run.
 
-The default `TopicAccessPolicy` is intentionally permissive because the host application's Spring
-Security configuration owns endpoint access. That is not a bridge defect. The release gate instead
-requires the ownership and the optional topic-policy hook to remain explicit in security and
+Subscriptions are authorized by signed tokens, and the host application's Spring Security
+configuration owns endpoint access. The release gate requires the shared-secret requirement for
+multiple nodes and the subject binding (`LiveSubjectResolver`) to remain explicit in security and
 quickstart documentation.
 
 ## Automated gates
 
 | Gate | Command or workflow | Required result |
 | --- | --- | --- |
-| Java, examples, Redis, and API compatibility | `./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples` | Pass on JDK 21, including Testcontainers and japicmp. |
+| Java, examples, Redis, and API compatibility | `./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples` | Pass on JDK 21, including Testcontainers, and japicmp once it is re-enabled against a v2 baseline. |
 | JavaScript API and packages | From `js`: `corepack pnpm build && corepack pnpm check:api && corepack pnpm typecheck && corepack pnpm test && corepack pnpm check:packages` | Pass, including publint, ATTW, clean Node import, and Vite bundling from tarballs. |
 | Documentation | From `js`: `corepack pnpm check:docs` | Every repository-local Markdown path resolves. |
 | Browser integration | `Browser integration (Chromium and Firefox)` CI job | Both browsers connect to the real MVC endpoint and observe invalidation-driven refetch. |
@@ -48,7 +48,7 @@ quickstart documentation.
 3. In a clean consumer, point Maven at the extracted `maven/` directory and install the two npm
    packages from `npm/*.tgz`. Record the candidate workflow, SHA, artifact checksums, consumer
    commit, runtime matrix, and results below.
-4. Run the real browser and ingress scenarios, including reconnect/resync, topic churn, Redis
+4. Run the real browser and ingress scenarios, including reconnect and catch-up, query churn, Redis
    outage/recovery, slow clients, and complete disposal.
 5. Resolve every blocker above without changing the candidate commit. A public-contract or runtime
    change creates a new candidate and restarts the evidence window.

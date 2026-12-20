@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function openConnectedExample(page: Page) {
   await page.goto("/");
-  await expect(page.getByText("Live updates: open", { exact: true })).toBeVisible();
+  await expect(page.getByText("Live updates: live", { exact: true })).toBeVisible();
   await expect(page.getByText("Watch both query caches refresh", { exact: true })).toBeVisible();
 }
 

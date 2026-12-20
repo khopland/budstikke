@@ -1,6 +1,6 @@
 package io.github.khopland.ssequerybridge.example;
 
-import io.github.khopland.ssequerybridge.mvc.UpdateNotifier;
+import io.github.khopland.ssequerybridge.mvc.Live;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -21,14 +21,15 @@ public class TodoController {
             new Todo(2, "Toggle a todo in either tab", false),
             new Todo(3, "Watch both query caches refresh", false)));
     private final AtomicLong ids = new AtomicLong(3);
-    private final UpdateNotifier updates;
+    private final Live live;
 
-    public TodoController(UpdateNotifier updates) {
-        this.updates = updates;
+    public TodoController(Live live) {
+        this.live = live;
     }
 
     @GetMapping
     public List<Todo> all() {
+        live.reads("todos");
         return List.copyOf(todos);
     }
 
@@ -40,7 +41,7 @@ public class TodoController {
         }
         var todo = new Todo(ids.incrementAndGet(), request.title().trim(), false);
         todos.add(todo);
-        updates.invalidate("todos");
+        live.invalidate("todos");
         return todo;
     }
 
@@ -51,7 +52,7 @@ public class TodoController {
             if (current.id() == id) {
                 var updated = new Todo(current.id(), current.title(), !current.completed());
                 todos.set(index, updated);
-                updates.invalidate("todos");
+                live.invalidate("todos");
                 return updated;
             }
         }

@@ -1,32 +1,26 @@
 # @khopland/sse-query-bridge-tanstack
 
-TanStack Query 5 adapter for `@khopland/sse-query-bridge`. The frontend owns each exact-topic to
-query-key mapping.
+TanStack Query adapter for SSE Query Bridge. Each query watches the token from its latest response;
+an invalidated tag invalidates exactly the queries whose token named it.
 
 ```bash
-pnpm add @khopland/sse-query-bridge @khopland/sse-query-bridge-tanstack @tanstack/query-core
+pnpm add @khopland/sse-query-bridge @khopland/sse-query-bridge-tanstack
 ```
 
 ```ts
-import { SseQueryBridgeClient } from "@khopland/sse-query-bridge"
-import { createTanStackBridge } from "@khopland/sse-query-bridge-tanstack"
-import { QueryClient } from "@tanstack/query-core"
+import { createLive } from "@khopland/sse-query-bridge"
+import { createLiveQueries } from "@khopland/sse-query-bridge-tanstack"
 
-const queryClient = new QueryClient()
-const client = new SseQueryBridgeClient()
-const bridge = createTanStackBridge(client, queryClient)
-const registration = bridge.register({
-  topic: "tenant:acme/orders",
-  queryKey: ["orders"],
-})
+const live = createLive()
+const liveQueries = createLiveQueries(live, queryClient)
 
-// When this mapping is no longer active:
-registration.dispose()
+useQuery(liveQueries.query<Order[]>(["orders"], "/api/orders"))
 
-// When the application is shutting down:
-bridge.dispose()
-client.close()
+// Your own fetcher: return the Response.
+useQuery({ queryKey: ["order", id], queryFn: liveQueries.queryFn(({ signal }) => fetch(`/api/orders/${id}`, { signal })) })
+
+// Mutations apply Live-Invalidated at once.
+await liveQueries.fetch("/api/orders", { method: "POST", body })
 ```
 
-Invalidations use exact TanStack Query matching. A new or re-established SSE connection invalidates
-all active mappings once so normal HTTP queries can repair missed live events.
+Tokens are released when queries leave the cache. Custom `queryKeyHashFn`s are not supported.

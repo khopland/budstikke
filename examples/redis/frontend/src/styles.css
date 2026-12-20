@@ -6,9 +6,9 @@ main { width: min(680px, calc(100% - 32px)); margin: 10vh auto; padding: 40px; b
 .server-bar label { font-weight: 700; }
 .server-bar select { min-width: 0; padding: 8px; border: 1px solid #b9c4be; border-radius: 7px; background: white; font: inherit; }
 .status { margin-left: auto; padding: 4px 8px; border-radius: 999px; background: #e3e7e5; font-size: .78rem; font-weight: 750; text-transform: uppercase; }
-.status.open { color: #0b6245; background: #dff3e9; }
+.status.live { color: #0b6245; background: #dff3e9; }
 .status.connecting { color: #795800; background: #fff1c2; }
-.status.degraded { color: #982a2a; background: #fee2e2; }
+.status.reconnecting { color: #982a2a; background: #fee2e2; }
 .eyebrow { color: #14634a; text-transform: uppercase; letter-spacing: .14em; font-weight: 750; font-size: .78rem; }
 h1 { margin: .15em 0; font-size: clamp(2.5rem, 8vw, 4.5rem); line-height: 1; }
 .intro { color: #5c6963; font-size: 1.05rem; }

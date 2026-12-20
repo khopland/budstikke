@@ -1,13 +1,19 @@
 package io.github.khopland.ssequerybridge.consumer;
 
-import io.github.khopland.ssequerybridge.ExactTopicFanout;
-import io.github.khopland.ssequerybridge.InvalidationEvent;
+import io.github.khopland.ssequerybridge.InMemoryBus;
+import io.github.khopland.ssequerybridge.LiveBus;
+import io.github.khopland.ssequerybridge.LiveHub;
+import io.github.khopland.ssequerybridge.LiveSink;
+import io.github.khopland.ssequerybridge.Tags;
+import io.github.khopland.ssequerybridge.mvc.Live;
+import io.github.khopland.ssequerybridge.mvc.LiveSubjectResolver;
 import io.github.khopland.ssequerybridge.mvc.SseQueryBridgeProperties;
-import io.github.khopland.ssequerybridge.mvc.TopicAccessPolicy;
-import io.github.khopland.ssequerybridge.mvc.UpdateNotifier;
-import io.github.khopland.ssequerybridge.redis.RedisPubSubTransport;
+import io.github.khopland.ssequerybridge.redis.RedisLiveBus;
 import io.github.khopland.ssequerybridge.redis.RedisSseQueryBridgeProperties;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 /** Compiles against the public API exposed by a staged release candidate. */
@@ -15,9 +21,15 @@ final class ReleaseConsumer {
     private ReleaseConsumer() {}
 
     static void usePublicApi() {
-        try (var fanout = new ExactTopicFanout(failure -> {})) {
-            try (var subscription = fanout.subscribe(Set.of("todos"), ReleaseConsumer::receive)) {
-                new UpdateNotifier(fanout, Clock.systemUTC()).invalidate("todos");
+        LiveBus bus = new InMemoryBus();
+        var secret = "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8);
+        try (var hub = LiveHub.builder(bus, secret).build()) {
+            var token = hub.token(Set.of(Tags.require("todos")), "", Instant.now());
+            try (var subscription = hub.open(List.of(token), List.of(), "", new LiveSink() {
+                @Override public void ready(int rejected) {}
+                @Override public void invalidate(Set<String> tags) {}
+            })) {
+                new Live(hub, LiveSubjectResolver.principalName(), Clock.systemUTC()).invalidate("todos");
             }
         }
 
@@ -25,12 +37,6 @@ final class ReleaseConsumer {
         bridge.setMaxConnections(10);
         var redis = new RedisSseQueryBridgeProperties();
         redis.setMaxMessageBytes(4_096);
-        TopicAccessPolicy policy = (principal, topics) -> true;
-        if (!policy.canSubscribe(null, Set.of("todos"))) throw new AssertionError();
-        RedisPubSubTransport.State.valueOf("UP");
-    }
-
-    private static void receive(InvalidationEvent event) {
-        event.topic();
+        RedisLiveBus.State.valueOf("UP");
     }
 }

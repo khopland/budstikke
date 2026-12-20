@@ -1,21 +1,30 @@
 # SSE Query Bridge
 
-SSE Query Bridge carries best-effort cache-staleness hints from backend changes to browser query mappings while HTTP queries remain the source of truth.
+SSE Query Bridge makes HTTP queries live: responses report the tags they read, browsers subscribe to those tags, and invalidated tags make the queries that read them refetch. HTTP stays the source of truth.
 
 ## Language
 
-**Exact-topic subscription**:
-A live-delivery interest in one or more explicit, case-sensitive topics. It never represents global or wildcard delivery; an empty topic set is not a subscription.
-_Avoid_: Global subscription, wildcard subscription
+**Tag**:
+An exact, case-sensitive name for something a query read, such as `list:42`. Chosen by the server.
+_Avoid_: Topic, query key
 
-**Exact-topic fan-out**:
-Best-effort delivery of an invalidation event to every active exact-topic subscription that names the event's topic. It provides no wildcard delivery, persistence, or replay.
-_Avoid_: Broker, queue
+**Token**:
+A signed proof that a subject ran a query that read certain tags at a known time. The only way to subscribe to a tag.
+_Avoid_: Subscription key, ticket
 
-**Invalid protocol event**:
-An event whose fields or SSE framing violate the selected protocol version's contract.
-_Avoid_: Unsupported event
+**Fresh token**:
+A token no ready stream has covered yet. The server catches it up from its read time.
 
-**Unsupported protocol event**:
-A structurally valid event that selects a protocol version the implementation does not understand.
-_Avoid_: Invalid event
+**Covered token**:
+A token moved from a stream that stays ready until its replacement is. It needs no catch-up.
+
+**Catch-up**:
+Reporting, when a stream opens, the invalidations its fresh tokens missed since their read time, or all their tags when the node cannot know.
+_Avoid_: Replay, resync
+
+**Horizon**:
+The earliest moment a node can vouch for in catch-up: the later of its start and the oldest invalidation it has forgotten.
+
+**Bus**:
+The broadcast channel that gives every node every invalidation. Best effort, never load-balanced.
+_Avoid_: Queue, broker

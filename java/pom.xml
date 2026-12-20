@@ -22,6 +22,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-boot.version>4.2.1</spring-boot.version>
         <api.baseline.version>0.2.0</api.baseline.version>
+        <!-- Protocol v2 deliberately breaks the 0.2.0 API. Re-enable once a v2 release is the baseline. -->
+        <japicmp.skip>true</japicmp.skip>
     </properties>
 
     <licenses>

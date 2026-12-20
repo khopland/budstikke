@@ -1,7 +1,6 @@
 package io.github.khopland.ssequerybridge.redis;
 
-import io.github.khopland.ssequerybridge.InvalidationPublisher;
-import io.github.khopland.ssequerybridge.InvalidationSubscriber;
+import io.github.khopland.ssequerybridge.LiveBus;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -22,13 +21,13 @@ import org.springframework.beans.factory.ObjectProvider;
 public class RedisSseQueryBridgeAutoConfiguration {
 
     @Bean(destroyMethod = "close")
-    @ConditionalOnMissingBean({InvalidationPublisher.class, InvalidationSubscriber.class})
-    RedisPubSubTransport redisPubSubTransport(
+    @ConditionalOnMissingBean(LiveBus.class)
+    RedisLiveBus redisLiveBus(
             StringRedisTemplate redis,
             ObjectMapper objectMapper,
             RedisSseQueryBridgeProperties properties,
             ObjectProvider<MeterRegistry> registry) {
-        return new RedisPubSubTransport(redis, objectMapper, properties.validatedChannel(),
+        return new RedisLiveBus(redis, objectMapper, properties.validatedChannel(),
                 properties.getMaxMessageBytes(), new RedisBridgeMetrics(registry.getIfAvailable()));
     }
 }

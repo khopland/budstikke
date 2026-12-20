@@ -1,8 +1,7 @@
 package io.github.khopland.ssequerybridge.example;
 
-import io.github.khopland.ssequerybridge.InvalidationSubscriber;
+import io.github.khopland.ssequerybridge.LiveBus;
 import io.github.khopland.ssequerybridge.Subscription;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
@@ -18,8 +17,7 @@ public class ExampleApplication {
     }
 
     @Bean(destroyMethod = "close")
-    Subscription logInvalidations(InvalidationSubscriber subscriber) {
-        return subscriber.subscribe(Set.of("todos"), event ->
-                LOG.info("Received '{}' invalidation {}", event.topic(), event.id()));
+    Subscription logInvalidations(LiveBus bus) {
+        return bus.subscribe(tags -> LOG.info("Received invalidation of {}", tags));
     }
 }

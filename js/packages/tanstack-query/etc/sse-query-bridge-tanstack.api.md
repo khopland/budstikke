@@ -4,33 +4,40 @@
 
 ```ts
 
+import { Live } from '@khopland/sse-query-bridge';
+import { LiveToken } from '@khopland/sse-query-bridge';
 import { QueryClient } from '@tanstack/query-core';
+import { QueryFunction } from '@tanstack/query-core';
+import { QueryFunctionContext } from '@tanstack/query-core';
 import { QueryKey } from '@tanstack/query-core';
-import { SseQueryBridgeClient } from '@khopland/sse-query-bridge';
 
 // @public
-export function createTanStackBridge(client: SseQueryBridgeClient, queryClient: QueryClient): TanStackBridge;
+export function createLiveQueries(live: Live, queryClient: QueryClient, options?: LiveQueriesOptions): LiveQueries;
 
-// @public (undocumented)
-export interface MappingRegistration {
+// @public
+export class LiveHttpError extends Error {
+    constructor(response: Response);
     // (undocumented)
-    dispose(): void;
+    readonly response: Response;
+    // (undocumented)
+    readonly status: number;
 }
 
 // @public (undocumented)
-export interface QueryMapping {
-    // (undocumented)
-    readonly queryKey: QueryKey;
-    // (undocumented)
-    readonly topic: string;
+export interface LiveQueries {
+    dispose(): void;
+    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+    query<TData = unknown, TKey extends QueryKey = QueryKey>(queryKey: TKey, url: string, init?: RequestInit): {
+        queryKey: TKey;
+        queryFn: QueryFunction<TData, TKey>;
+    };
+    queryFn<TData = unknown, TKey extends QueryKey = QueryKey>(fetcher: (context: QueryFunctionContext<TKey>) => Promise<Response>, parse?: (response: Response) => Promise<TData>): QueryFunction<TData, TKey>;
+    track(queryKey: QueryKey, token: LiveToken | undefined): void;
 }
 
 // @public (undocumented)
-export interface TanStackBridge {
-    // (undocumented)
-    dispose(): void;
-    // (undocumented)
-    register(mapping: QueryMapping): MappingRegistration;
+export interface LiveQueriesOptions {
+    fetch?: typeof fetch;
 }
 
 // (No @packageDocumentation comment for this package)

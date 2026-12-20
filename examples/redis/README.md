@@ -1,8 +1,8 @@
 # Redis + Spring MVC + React showcase
 
-This example runs two Spring Boot instances against one Redis server. A mutation through either
-instance publishes a `todos` invalidation with the Redis bridge, both instances receive it, and the
-browser refetches through whichever backend is selected in the page.
+This example runs two Spring Boot instances against one Redis server. They share a token secret, so
+either instance accepts tokens the other signed. A mutation through either instance invalidates the
+`todos` tag, Redis gives it to both instances, and every tab refetches through its own backend.
 
 ## Run it
 
@@ -12,11 +12,11 @@ Requirements: Java 21, Docker Compose, Node.js, and Corepack.
 ./examples/redis/run-demo.sh
 ```
 
-Open <http://localhost:5173>. Use the **Backend server** selector to switch the page's HTTP and SSE
-connections between server 1 (`8080`) and server 2 (`8081`). Add or toggle a todo and watch:
+Open <http://localhost:5173> in two tabs and use the **Backend server** selector to point them at
+server 1 (`8080`) and server 2 (`8081`). Add or toggle a todo in one tab and watch:
 
-- the **Browser activity** panel (and browser console) show the SSE invalidation and HTTP refetch;
-- both backend processes log the same invalidation ID; and
+- the **Browser activity** panel in the other tab show the invalidation and the HTTP refetch;
+- both backend processes log the same invalidated tags; and
 - the selected backend log the mutation and subsequent HTTP query.
 
 The script starts Redis from `compose.yml`, builds the local Java modules, starts both application
