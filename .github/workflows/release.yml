@@ -53,11 +53,23 @@ jobs:
           test "$(./mvnw -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)" = "$VERSION"
           test "$(node -p "require('./js/packages/core/package.json').version")" = "$VERSION"
           test "$(node -p "require('./js/packages/tanstack-query/package.json').version")" = "$VERSION"
-      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release verify -Dgpg.skip=true
-      - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test && pnpm check:packages
+      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release clean install -Dgpg.skip=true
+      - name: Verify staged Maven artifacts in a clean consumer
+        run: |
+          mkdir -p maven-release-candidate/io/github/khopland
+          cp -R ~/.m2/repository/io/github/khopland/ssequerybridge maven-release-candidate/io/github/khopland/
+          ./mvnw --batch-mode --no-transfer-progress -f release-consumer/java/pom.xml \
+            -Dmaven.repo.local="$RUNNER_TEMP/sse-query-bridge-consumer-m2" \
+            -Dcandidate.repository="file://$GITHUB_WORKSPACE/maven-release-candidate" \
+            -Dsse-query-bridge.version="${GITHUB_REF_NAME#v}" \
+            verify
+      - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test
         working-directory: js
-      - run: pnpm --filter './packages/**' -r pack --pack-destination "$GITHUB_WORKSPACE/npm-packages"
+      - name: Verify and stage npm packages
+        run: pnpm check:packages
         working-directory: js
+        env:
+          SSE_QUERY_BRIDGE_PACK_DIR: ${{ github.workspace }}/npm-packages
       - uses: actions/upload-artifact@v4
         with:
           name: npm-release-${{ github.ref_name }}
