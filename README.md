@@ -9,8 +9,8 @@ tag makes every query that read it refetch. It works like a small version of Con
 queries, but keeps your existing endpoints, database and auth: HTTP stays the source of truth, and
 the stream only ever says "refetch".
 
-> **Status:** experimental. [Protocol v2](docs/protocol-v2.md) replaces v1 completely; the
-> v2 packages are unreleased.
+> **Status:** experimental. APIs may change in minor releases before 1.0. Coming from SSE Query Bridge
+> 0.2.0? See the [migration guide](docs/migrating-from-sse-query-bridge.md).
 
 ![Two browser tabs side by side: a todo added or ticked in one tab appears in the other at once.](docs/images/two-tabs.gif)
 

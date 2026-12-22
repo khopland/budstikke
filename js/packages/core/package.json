@@ -1,6 +1,6 @@
 {
   "name": "@khopland/budstikke",
-  "version": "0.3.0-dev.0",
+  "version": "0.3.0",
   "description": "Live HTTP queries: a framework-free browser client that refetches when the tags a response read are invalidated.",
   "keywords": [
     "live-queries",

@@ -4,6 +4,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-22
+
+The first release under the name Budstikke. Upgrading from SSE Query Bridge 0.2.0 takes changes in
+both the backend and the frontend: see the
+[migration guide](docs/migrating-from-sse-query-bridge.md).
+
 ### Changed
 
 - **Breaking:** renamed from SSE Query Bridge to Budstikke. Maven coordinates are now
@@ -61,11 +67,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   seconds of a proxy restart instead of up to two heartbeat intervals later.
 - Open streams no longer hold up Spring Boot's graceful shutdown until it times out.
 
-### Earlier unreleased changes
+### Earlier changes
 
 - Redis and in-memory runnable examples.
 - Configurable Redis Pub/Sub inbound message-size limit.
-- Main now targets the 0.3.0 development line.
 - SSE connection admission is atomic and failed startup releases its resources.
 - Event-size limits use the serialized UTF-8 payload rather than a character estimate.
 - Protocol validation rejects unsafe SSE IDs and impossible calendar timestamps consistently.
@@ -87,5 +92,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Redis transport changed from Streams to non-durable Pub/Sub.
 
-[Unreleased]: https://github.com/khopland/budstikke/commits/main
+[Unreleased]: https://github.com/khopland/budstikke/compare/v0.3.0...main
+[0.3.0]: https://github.com/khopland/budstikke/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/khopland/budstikke/compare/v0.1.2...v0.2.0

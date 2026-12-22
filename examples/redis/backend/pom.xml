@@ -4,7 +4,7 @@
   <parent>
     <groupId>io.github.khopland.budstikke</groupId>
     <artifactId>budstikke</artifactId>
-    <version>0.3.0-SNAPSHOT</version>
+    <version>0.3.0</version>
     <relativePath>../../../java/pom.xml</relativePath>
   </parent>
   <artifactId>budstikke-redis-example-backend</artifactId>

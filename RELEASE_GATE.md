@@ -6,8 +6,8 @@ record remains available in Git history; its results do not approve a v1 candida
 
 ## Hard blockers
 
-- [ ] The source repository and issue tracker are public, and public consumers can privately report
-  vulnerabilities.
+- [x] The source repository and issue tracker are public, and public consumers can privately report
+  vulnerabilities through the [security advisory form](https://github.com/khopland/budstikke/security/advisories/new).
 - [ ] Every promised Java, Spring Boot, Node, TanStack Query, Redis, and browser row passes on the
   exact release commit. Untested rows are removed from `docs/compatibility.md`.
 - [ ] A real-ingress test records immediate `ready` delivery, heartbeat behavior, stream-swap churn, p50/p95/p99
@@ -36,7 +36,7 @@ quickstart documentation.
 | JavaScript API and packages | From `js`: `corepack pnpm build && corepack pnpm check:api && corepack pnpm typecheck && corepack pnpm test && corepack pnpm check:packages` | Pass, including publint, ATTW, clean Node import, and Vite bundling from tarballs. |
 | Documentation | From `js`: `corepack pnpm check:docs` | Every repository-local Markdown path resolves. |
 | Browser integration | `Browser integration (Chromium, Firefox and WebKit)` CI job | All three browsers connect to the real MVC endpoint and observe invalidation-driven refetch. |
-| Dependency and code scanning | `Security` workflow | No known vulnerability in the published modules or the pnpm lockfile. CodeQL runs once the repository is public. |
+| Dependency and code scanning | `Security` workflow | No known vulnerability in the published modules or the pnpm lockfile. CodeQL reports no open high or critical alert. |
 | Candidate artifacts | `Release candidate dry run` workflow | Upload one commit-addressed file-based Maven repository, the npm tarballs verified by the package checks, their SBOMs and `SHA256SUMS`. |
 | Clean consumer | Build a standalone application with a fresh Maven cache and npm install state | Resolve only the staged repository/tarballs; never workspace modules or a developer cache. |
 | Version match | Tagged `Release` workflow | Tag, Maven modules, and both npm packages use the same non-development version. |
