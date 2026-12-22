@@ -37,6 +37,7 @@ jobs:
             --lockfile=java/budstikke-core/target/bom.json
             --lockfile=java/budstikke-spring-boot-starter/target/bom.json
             --lockfile=java/budstikke-redis/target/bom.json
+            --lockfile=java/budstikke-postgres/target/bom.json
             --lockfile=js/pnpm-lock.yaml
 
   codeql:

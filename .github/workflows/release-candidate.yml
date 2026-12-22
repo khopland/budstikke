@@ -50,7 +50,7 @@ jobs:
         working-directory: release-candidate
         run: |
           test -s npm/budstikke-npm.cdx.json
-          for module in budstikke-core budstikke-spring-boot-starter budstikke-redis; do
+          for module in budstikke-core budstikke-spring-boot-starter budstikke-redis budstikke-postgres; do
             ls maven/io/github/khopland/budstikke/"$module"/*/"$module"-*-cyclonedx.json
           done
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS

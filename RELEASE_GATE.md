@@ -8,7 +8,7 @@ record remains available in Git history; its results do not approve a v1 candida
 
 - [x] The source repository and issue tracker are public, and public consumers can privately report
   vulnerabilities through the [security advisory form](https://github.com/khopland/budstikke/security/advisories/new).
-- [ ] Every promised Java, Spring Boot, Node, TanStack Query, Redis, and browser row passes on the
+- [ ] Every promised Java, Spring Boot, Node, TanStack Query, Redis, Postgres, and browser row passes on the
   exact release commit. Untested rows are removed from `docs/compatibility.md`.
 - [ ] A real-ingress test records immediate `ready` delivery, heartbeat behavior, stream-swap churn, p50/p95/p99
   invalidation latency, heap/RSS, CPU, file descriptors, queue drops, reconnect churn, and cleanup
@@ -32,7 +32,7 @@ quickstart documentation.
 
 | Gate | Command or workflow | Required result |
 | --- | --- | --- |
-| Java, examples, Redis, and API compatibility | `./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples` | Pass on JDK 21 and 25, including Testcontainers, and japicmp against the latest release. |
+| Java, examples, Redis, Postgres, and API compatibility | `./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples` | Pass on JDK 21 and 25, including Testcontainers, and japicmp against the latest release. |
 | JavaScript API and packages | From `js`: `corepack pnpm build && corepack pnpm check:api && corepack pnpm typecheck && corepack pnpm test && corepack pnpm check:packages` | Pass, including publint, ATTW, clean Node import, and Vite bundling from tarballs. |
 | Documentation | From `js`: `corepack pnpm check:docs` | Every repository-local Markdown path resolves. |
 | Browser integration | `Browser integration (Chromium, Firefox and WebKit)` CI job | All three browsers connect to the real MVC endpoint and observe invalidation-driven refetch. |

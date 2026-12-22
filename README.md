@@ -71,6 +71,7 @@ the tag, so it does not suit data that changes many times a second.
 - `java/budstikke-core`: transport-neutral engine (`LiveHub`, tag tokens, catch-up, the `LiveBus` contract)
 - `java/budstikke-spring-boot-starter`: the `Live` bean, the stream endpoint and auto-configuration
 - `java/budstikke-redis`: Redis Pub/Sub bus for multi-node deployments
+- `java/budstikke-postgres`: Postgres `LISTEN`/`NOTIFY` bus for multi-node deployments
 - `js/packages/core`: framework-free browser client (`createLive`)
 - `js/packages/tanstack-query`: TanStack Query adapter (`createLiveQueries`)
 - `loadtest`: self-checking load test, for Docker or Kubernetes

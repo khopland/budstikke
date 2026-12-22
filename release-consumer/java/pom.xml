@@ -35,6 +35,11 @@
             <artifactId>budstikke-redis</artifactId>
             <version>${budstikke.version}</version>
         </dependency>
+        <dependency>
+            <groupId>io.github.khopland.budstikke</groupId>
+            <artifactId>budstikke-postgres</artifactId>
+            <version>${budstikke.version}</version>
+        </dependency>
     </dependencies>
 
     <build>

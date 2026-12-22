@@ -12,6 +12,7 @@ narrow: a runtime that happens to work outside these rows is not yet a support p
 | TanStack Query | 5.81.5 through 5.x | CI runs the adapter tests and type check on 5.81.5 and on the newest version in the lockfile. The adapter peers on `@tanstack/query-core` and indexes queries by the tags their responses report. |
 | React example | 19.x | React is not a library dependency and no React-specific package is planned for v1. |
 | Redis | Redis 8 Pub/Sub | Optional multi-node broadcast; no replay. |
+| Postgres | Postgres 17 `LISTEN`/`NOTIFY` | Optional multi-node broadcast; no replay. Needs direct or session-pooled connections. |
 | Protocol | v2 | Tags, signed tokens and catch-up. Incompatible wire changes require a new version. |
 
 Only the latest 0.x minor receives fixes. Patch releases may add compatible validation or

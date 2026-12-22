@@ -1,1 +1,2 @@
 io.github.khopland.budstikke.redis.RedisBudstikkeAutoConfiguration
+io.github.khopland.budstikke.redis.RedisBudstikkeHealthAutoConfiguration

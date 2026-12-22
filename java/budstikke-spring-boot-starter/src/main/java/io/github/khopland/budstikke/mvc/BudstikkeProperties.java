@@ -77,5 +77,5 @@ public class BudstikkeProperties {
     }
 
     /** How invalidations reach other nodes. */
-    public enum Provider { MEMORY, REDIS }
+    public enum Provider { MEMORY, REDIS, POSTGRES }
 }
