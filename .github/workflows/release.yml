@@ -88,8 +88,10 @@ jobs:
         with:
           node-version: '22.18.0'
       - run: corepack enable
-      - name: Use the Maven Central mirror
-        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
+      # The mirror can lack our own previous release for hours, and the API comparison then fails for
+      # want of a baseline. CI already ran it on this commit, against Maven Central itself.
+      - name: Use the Maven Central mirror, without the API comparison
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml -Djapicmp.skip=true" >> "$GITHUB_ENV"
       - name: Set the version
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -178,8 +180,8 @@ jobs:
           server-password: CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
-      - name: Use the Maven Central mirror
-        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
+      - name: Use the Maven Central mirror, without the API comparison
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml -Djapicmp.skip=true" >> "$GITHUB_ENV"
       - name: Set the version
         env:
           VERSION: ${{ needs.verify.outputs.version }}
