@@ -78,7 +78,8 @@ jobs:
 
   maven-central:
     name: Publish signed Maven Central artifacts
-    needs: verify
+    # A Maven Central release cannot be taken back, so it waits until npm has succeeded.
+    needs: [verify, npm]
     runs-on: ubuntu-latest
     environment: release
     steps:
