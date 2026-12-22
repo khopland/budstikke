@@ -5,7 +5,8 @@
 
 ## Backend
 
-Add the Spring MVC starter (and `budstikke-redis` for more than one node):
+Add the Spring MVC starter (and `budstikke-redis` or `budstikke-postgres` for more
+than one node):
 
 ```xml
 <dependency>
@@ -54,7 +55,7 @@ A single node needs no configuration. With more than one node, select a bus and 
 
 ```yaml
 budstikke:
-  provider: redis
+  provider: redis               # or postgres, which uses the application's DataSource settings
   secret: ${BUDSTIKKE_SECRET}   # at least 32 bytes, the same on every node
 ```
 

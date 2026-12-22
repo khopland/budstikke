@@ -8,6 +8,8 @@ import io.github.khopland.budstikke.Tags;
 import io.github.khopland.budstikke.mvc.Live;
 import io.github.khopland.budstikke.mvc.LiveSubjectResolver;
 import io.github.khopland.budstikke.mvc.BudstikkeProperties;
+import io.github.khopland.budstikke.postgres.PostgresBudstikkeProperties;
+import io.github.khopland.budstikke.postgres.PostgresLiveBus;
 import io.github.khopland.budstikke.redis.RedisLiveBus;
 import io.github.khopland.budstikke.redis.RedisBudstikkeProperties;
 import java.nio.charset.StandardCharsets;
@@ -38,5 +40,8 @@ final class ReleaseConsumer {
         var redis = new RedisBudstikkeProperties();
         redis.setMaxMessageBytes(4_096);
         RedisLiveBus.State.valueOf("UP");
+        var postgres = new PostgresBudstikkeProperties();
+        postgres.setChannel("consumer_invalidations");
+        PostgresLiveBus.State.valueOf("UP");
     }
 }

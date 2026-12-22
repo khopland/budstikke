@@ -14,6 +14,7 @@
         <module>budstikke-core</module>
         <module>budstikke-spring-boot-starter</module>
         <module>budstikke-redis</module>
+        <module>budstikke-postgres</module>
     </modules>
 
     <properties>
@@ -110,6 +111,7 @@
                         <packagingSupporteds>
                             <packagingSupported>jar</packagingSupported>
                         </packagingSupporteds>
+                        <!-- Add postgres once the baseline is 0.4.0, its first release. -->
                         <includeModules>
                             <includeModule>budstikke-(core|spring-boot-starter|redis)</includeModule>
                         </includeModules>

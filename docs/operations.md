@@ -4,7 +4,7 @@ All settings live under `budstikke`:
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `provider` | `memory` | `memory` (single node) or `redis`. A custom `LiveBus` bean replaces either. |
+| `provider` | `memory` | `memory` (single node), `redis` or `postgres`. A custom `LiveBus` bean replaces any of them. |
 | `secret` | random per process | Token secret, at least 32 bytes, shared by every node. Required unless the bus is in-memory. |
 | `endpoint` | `/budstikke/live` | The stream endpoint. |
 | `token-ttl` | `12h` | How long a token can subscribe. An expired token makes its query refetch. |
@@ -18,6 +18,8 @@ All settings live under `budstikke`:
 | `max-request-bytes` | `262144` | Largest subscribe request body. Enforced while reading, also for chunked requests. |
 | `redis.channel` | `budstikke:invalidations` | Redis Pub/Sub channel. |
 | `redis.max-message-bytes` | `65536` | Larger inbound Redis messages are dropped before decoding. |
+| `postgres.channel` | `budstikke_invalidations` | Notification channel: letters, digits and underscores, at most 63. |
+| `postgres.url` / `.username` / `.password` | the `DataSource`'s | Connection settings for the bus alone. |
 
 ## Reverse proxy
 
@@ -32,7 +34,8 @@ The stream is a long-lived `POST` that responds with `text/event-stream`:
 
 ## Multiple nodes
 
-Set `provider: redis` (or declare your own `LiveBus`) and the same `secret` on every node. Any node
+Add `budstikke-redis` or `budstikke-postgres`, and set `provider` to `redis` or `postgres` (or declare
+your own `LiveBus`) and the same `secret` on every node. Any node
 can serve any request: tokens are verified with the shared secret, and every node receives every
 invalidation and matches it against its own streams. No sticky sessions are needed.
 
@@ -40,15 +43,36 @@ The bus is not durable, so it makes up for outages in two ways:
 
 - **Inbound.** Each time a node subscribes to the channel again, it reports a
   [gap](protocol-v2.md#delivery-between-nodes). Every stream on that node is told that all of its
-  tags are stale, and those queries refetch once. Expect a burst of refetches on that node when Redis
-  comes back.
-- **Outbound.** A background thread sends to Redis, so an outage never delays the request that made
+  tags are stale, and those queries refetch once. Expect a burst of refetches on that node when the
+  broker comes back.
+- **Outbound.** A background thread sends to the broker, so an outage never delays the request that made
   the write. Invalidations it cannot send are kept (up to 10,000 tags) and retried every second and
-  on reconnect; on shutdown the node spends up to two seconds sending what is left. Past the limit, the node sends a gap message instead, and every node
-  refetches everything once.
+  on reconnect; on shutdown the node spends up to two seconds sending what is left. Past the limit, the
+  node sends a gap message instead, and every node refetches everything once.
 
-Local writes always reach local streams. Alert on the Redis state and failures. HTTP stays
+Local writes always reach local streams. Alert on the bus state and failures. HTTP stays
 authoritative throughout.
+
+### Postgres
+
+The bus opens two connections per node, one to listen and one to send, with the settings of the
+application's `DataSource`. They are not taken from its pool, so count them against
+`max_connections`; they show up as `budstikke` in `pg_stat_activity`.
+
+- **Connection poolers.** `LISTEN` does not work through a transaction-pooling proxy such as PgBouncer:
+  it succeeds, but no notification ever arrives. The bus logs a warning when it seems to be behind a
+  pooler. Point `postgres.url`, `.username` and `.password` directly at Postgres; the rest of the
+  application can keep using the pooler.
+- **Primary only.** Standbys refuse `LISTEN` and `NOTIFY`.
+- **Shared databases.** Notifications reach every listener in the same database, whatever the schema.
+  Give each application its own `postgres.channel`.
+
+### Health
+
+With Spring Boot's health support on the classpath, the Redis and Postgres buses report as the
+`budstikke` component of `/actuator/health`: `UP`, or `DEGRADED` with the state in its details.
+`DEGRADED` leaves the overall status alone, because the node still serves correct data and taking it
+out of rotation would not help. Turn it off with `management.health.budstikke.enabled: false`.
 
 ## Capacity
 
@@ -98,6 +122,7 @@ Registered when the application has a `MeterRegistry`; names are experimental.
 | `budstikke.redis.events.published` / `.delivered` | Counters | Redis messages sent (one may combine several invalidations, at most 64 tags), and messages received from other nodes. |
 | `budstikke.redis.failures` | Counter | Redis publish, subscription or inbound-message failures. |
 | `budstikke.redis.gaps` | Counter | Gaps reported: resubscriptions, and gap messages from other nodes. |
+| `budstikke.postgres.state`, `.events.published`, `.events.delivered`, `.failures`, `.gaps` | As for Redis | The same for the Postgres bus. One message holds up to 7,500 bytes of tags. |
 
 ## First responses
 
@@ -105,5 +130,5 @@ Registered when the application has a `MeterRegistry`; names are experimental.
 | --- | --- |
 | `tokens.rejected` rises steadily | Check that every node has the same `secret`, and that the stream endpoint sees the same authenticated user as the query endpoints. Clients refetch rejected queries, backing off up to 15 seconds, so this shows up as extra load and slower updates. |
 | Active streams near `max-connections` | Check traffic and tab counts; scale out rather than removing the cap. |
-| Redis state not up | Restore Redis. Data stays correct over HTTP; cross-node freshness resumes on recovery. |
+| Redis or Postgres bus state not up | Restore the broker. For Postgres, the log has the connection error. Data stays correct over HTTP; cross-node freshness resumes on recovery. |
 | `streams.dropped` rises | Look for slow clients or proxies that buffer the stream. |

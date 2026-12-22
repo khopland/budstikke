@@ -30,7 +30,8 @@ issued in the response of a query that subject was allowed to run.
   If your CSRF protection applies to every `POST`, exempt the endpoint or pass the token through
   `createLive({ headers })`.
 - Keep the connection and request limits. Use normal controls for the rest: TLS, log redaction, and
-  least-privilege Redis credentials and network access.
+  least-privilege Redis or Postgres credentials and network access. Any role that can connect to a
+  Postgres database can send notifications in it, which can cause extra refetches but reveals no data.
 
 A stream checks its subject only when it opens. After a logout or a revoked permission it can keep
 reporting tag names until it closes, at the latest after `budstikke.connection-timeout` (30 minutes by

@@ -1,0 +1,2 @@
+io.github.khopland.budstikke.postgres.PostgresBudstikkeAutoConfiguration
+io.github.khopland.budstikke.postgres.PostgresBudstikkeHealthAutoConfiguration

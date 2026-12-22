@@ -4,6 +4,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+
+- `budstikke-postgres`: carries invalidations between nodes over Postgres `LISTEN`/`NOTIFY`, so
+  applications that already have Postgres need no Redis. Select it with `budstikke.provider: postgres`.
+- A `budstikke` health component for the Redis and Postgres buses, when Spring Boot's health support is
+  present. A bus that is not up shows as `DEGRADED` and does not change the overall status.
+
+### Documentation
+
+- Custom buses: `publish` must not take a connection from the pool the writing transaction uses, which
+  deadlocks the pool under load.
+
 ## 0.3.0 - 2026-12-22
 
 The first release under the name Budstikke. Upgrading from SSE Query Bridge 0.2.0 takes changes in
