@@ -1,7 +1,15 @@
 {
   "name": "@khopland/budstikke-tanstack",
   "version": "0.3.0-dev.0",
-  "description": "TanStack Query invalidation adapter for Budstikke.",
+  "description": "Live HTTP queries for TanStack Query, refetched when the server invalidates the tags they read.",
+  "keywords": [
+    "tanstack-query",
+    "react-query",
+    "live-queries",
+    "realtime",
+    "server-sent-events",
+    "cache-invalidation"
+  ],
   "type": "module",
   "sideEffects": false,
   "license": "Apache-2.0",

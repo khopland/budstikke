@@ -25,6 +25,9 @@ live.reads("order:" + orderId, "customer:" + id);   // a detail view that joins 
 Coarse tags (`todos`) are easy to get right and refetch more. Fine tags (`list:42`, `todo:7`) refetch
 less but need more care on the write side. Start coarse, and split a tag when a measured refetch
 cost says so. A query may name up to 64 tags; a stream up to 1024 distinct tags (both configurable).
+`reads` throws when a query names more, so do not name one tag per row of an unbounded list: use the
+collection's tag. Many long tags can also exceed the server's response header limit (8 KB in Tomcat by
+default), because they appear in both headers.
 
 ## Authorization
 

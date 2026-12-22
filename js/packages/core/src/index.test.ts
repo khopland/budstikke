@@ -381,6 +381,75 @@ describe("createLive", () => {
     expect(server.streams).toHaveLength(2);
   });
 
+  it("backs off when every refetched token is rejected again", async () => {
+    const server = fakeServer();
+    start(server, { reconnectDelayMs: { min: 100, max: 10_000 }, releaseDelayMs: 0 });
+    // Like the TanStack adapter against a server that can never verify its own tokens.
+    let release = live.watch(token("a#0", "a"));
+    let refetches = 0;
+    live.onInvalidate(() => {
+      const next = live.watch(token(`a#${++refetches}`, "a"), { since: live.mark() });
+      release();
+      release = next;
+    });
+    let answered = 0;
+    for (let elapsed = 0; elapsed < 10_000; elapsed += 10) {
+      await vi.advanceTimersByTimeAsync(10);
+      for (; answered < server.streams.length; answered++)
+        server.streams[answered]!.send('event: ready\ndata: {"v":2,"rejected":1}\n\n' + invalidate("a"));
+    }
+    // The first rejection heals at once; after that the reconnect delay applies.
+    expect(server.streams.length).toBeGreaterThan(3);
+    expect(server.streams.length).toBeLessThan(15);
+
+    live.close();
+    const slow = fakeServer();
+    start(slow, { reconnectDelayMs: { min: 1_000, max: 8_000 }, releaseDelayMs: 0 });
+    live.watch(token("a#1", "a"));
+    await vi.advanceTimersByTimeAsync(50);
+    slow.streams[0]!.send('event: ready\ndata: {"v":2,"rejected":1}\n\n');
+    await vi.advanceTimersByTimeAsync(0);
+    live.watch(token("a#2", "a"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(slow.streams).toHaveLength(2);
+    slow.streams[1]!.send('event: ready\ndata: {"v":2,"rejected":1}\n\n');
+    await vi.advanceTimersByTimeAsync(0);
+    live.watch(token("a#3", "a"));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(slow.streams).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(slow.streams).toHaveLength(3);
+    slow.streams[2]!.send(READY);
+    await vi.advanceTimersByTimeAsync(0);
+    live.watch(token("b"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(slow.streams).toHaveLength(4);
+  });
+
+  it("keeps backing off when streams become ready but die at once", async () => {
+    const server = fakeServer();
+    start(server, { reconnectDelayMs: { min: 100, max: 10_000 } });
+    live.watch(token("a"));
+    let answered = 0;
+    for (let elapsed = 0; elapsed < 30_000; elapsed += 10) {
+      await vi.advanceTimersByTimeAsync(10);
+      for (; answered < server.streams.length; answered++) {
+        server.streams[answered]!.send(READY);
+        server.streams[answered]!.end();
+      }
+    }
+    expect(server.streams.length).toBeLessThan(20);
+  });
+
+  it("names the problem when the endpoint answers with something other than an event stream", async () => {
+    const page = vi.fn(async () => new Response("<html>", { headers: { "Content-Type": "text/html" } }));
+    start({ ...fakeServer(), fetch: page as unknown as typeof fetch });
+    live.watch(token("a"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(String(errors[0])).toContain("text/html");
+    expect(live.state).toBe("reconnecting");
+  });
+
   it("close aborts everything and refuses new watches", async () => {
     const server = fakeServer();
     start(server);

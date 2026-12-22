@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The protocol v2 stream endpoint: {@code POST} tokens, receive {@code ready} and {@code invalidate} events. */
 @RestController
@@ -42,7 +42,8 @@ public final class LiveController {
     private final LiveSubjectResolver subjects;
     private final BudstikkeProperties properties;
     private final BridgeMetrics metrics;
-    private final ObjectMapper json;
+    /** Not the application's mapper: its naming strategy or inclusion rules would change the protocol. */
+    private final JsonMapper json = JsonMapper.shared();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
         var thread = new Thread(runnable, "budstikke-heartbeats");
         thread.setDaemon(true);
@@ -54,12 +55,11 @@ public final class LiveController {
     public record SubscribeRequest(Integer v, List<String> covered, List<String> fresh) {}
 
     LiveController(LiveHub hub, LiveSubjectResolver subjects, BudstikkeProperties properties,
-                   BridgeMetrics metrics, ObjectMapper json) {
+                   BridgeMetrics metrics) {
         this.hub = hub;
         this.subjects = subjects;
         this.properties = properties;
         this.metrics = metrics;
-        this.json = json;
     }
 
     @PostMapping(path = "${budstikke.endpoint:/budstikke/live}",

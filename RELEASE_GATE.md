@@ -32,10 +32,10 @@ quickstart documentation.
 
 | Gate | Command or workflow | Required result |
 | --- | --- | --- |
-| Java, examples, Redis, and API compatibility | `./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples` | Pass on JDK 21, including Testcontainers, and japicmp once it is re-enabled against a v2 baseline. |
+| Java, examples, Redis, and API compatibility | `./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples` | Pass on JDK 21 and 25, including Testcontainers, and japicmp once it is re-enabled against a v2 baseline. |
 | JavaScript API and packages | From `js`: `corepack pnpm build && corepack pnpm check:api && corepack pnpm typecheck && corepack pnpm test && corepack pnpm check:packages` | Pass, including publint, ATTW, clean Node import, and Vite bundling from tarballs. |
 | Documentation | From `js`: `corepack pnpm check:docs` | Every repository-local Markdown path resolves. |
-| Browser integration | `Browser integration (Chromium and Firefox)` CI job | Both browsers connect to the real MVC endpoint and observe invalidation-driven refetch. |
+| Browser integration | `Browser integration (Chromium, Firefox and WebKit)` CI job | All three browsers connect to the real MVC endpoint and observe invalidation-driven refetch. |
 | Candidate artifacts | `Release candidate dry run` workflow | Upload one commit-addressed file-based Maven repository and the npm tarballs verified by the package checks. |
 | Clean consumer | Build a standalone application with a fresh Maven cache and npm install state | Resolve only the staged repository/tarballs; never workspace modules or a developer cache. |
 | Version match | Tagged `Release` workflow | Tag, Maven modules, and both npm packages use the same non-development version. |
@@ -64,7 +64,7 @@ quickstart documentation.
 | Release-candidate workflow | Pending |
 | Maven repository checksum and clean consumer | Pending |
 | npm tarball checksums and clean consumer | Pending |
-| Chromium and Firefox run | Pending |
+| Chromium, Firefox and WebKit run | Pending |
 | Supported runtime matrix | Pending |
 | External adopter commit and runtime result | Pending |
 | Ingress capacity/latency/resource report | Pending |

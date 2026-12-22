@@ -26,6 +26,8 @@ public final class TagTokens {
     private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
     /** The smallest accepted secret, in bytes. */
     public static final int MIN_SECRET_BYTES = 32;
+    /** Longer tokens are never verified, so they are never signed either. */
+    static final int MAX_TOKEN_LENGTH = 16_384;
 
     private final SecretKeySpec key;
     /** Initialized once and cloned per use: cheaper than a provider lookup and key setup every time. */
@@ -62,12 +64,15 @@ public final class TagTokens {
         long readAtMillis = readAt.toEpochMilli();
         String payload = "2|" + readAtMillis + "|" + (readAtMillis + ttl.toMillis()) + "|" + String.join(" ", normalized);
         byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
-        return ENCODER.encodeToString(payloadBytes) + "." + ENCODER.encodeToString(mac(payloadBytes, subject));
+        String token = ENCODER.encodeToString(payloadBytes) + "." + ENCODER.encodeToString(mac(payloadBytes, subject));
+        if (token.length() > MAX_TOKEN_LENGTH)
+            throw new IllegalArgumentException("The tags are too long for one token; use fewer or shorter tags");
+        return token;
     }
 
     /** Verifies {@code token} for {@code subject} at {@code now}; empty when it is invalid for any reason. */
     public Optional<Verified> verify(String token, String subject, Instant now) {
-        if (token == null || token.length() > 16_384) return Optional.empty();
+        if (token == null || token.length() > MAX_TOKEN_LENGTH) return Optional.empty();
         int dot = token.indexOf('.');
         if (dot < 1 || dot != token.lastIndexOf('.')) return Optional.empty();
         try {

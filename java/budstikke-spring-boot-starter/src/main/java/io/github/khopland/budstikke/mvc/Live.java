@@ -126,7 +126,18 @@ public final class Live {
         private PendingInvalidations(Live owner, Set<String> tags) { this.owner = owner; this.tags = tags; }
         Live owner() { return owner; }
         Set<String> tags() { return tags; }
-        @Override public void afterCommit() { owner.publish(tags); }
+        @Override public void afterCommit() { publishPending(); }
+        /**
+         * Catches tags added by other after-commit callbacks, such as {@code @TransactionalEventListener}
+         * methods, and commits whose outcome is unknown: an extra refetch is cheaper than stale data.
+         */
+        @Override public void afterCompletion(int status) { if (status != STATUS_ROLLED_BACK) publishPending(); }
+        private void publishPending() {
+            if (tags.isEmpty()) return;
+            var ready = Set.copyOf(tags);
+            tags.clear();
+            owner.publish(ready);
+        }
     }
 
     private void publish(Set<String> tags) {

@@ -103,7 +103,14 @@ public final class LiveHub implements AutoCloseable {
 
         sink.ready(rejected);
         var stream = new Stream(Set.copyOf(tags), sink);
-        for (var tag : stream.tags) streamsByTag.computeIfAbsent(tag, ignored -> ConcurrentHashMap.newKeySet()).add(stream);
+        // Added inside compute: a closing stream removes the tag's set atomically once it is empty.
+        for (var tag : stream.tags) {
+            streamsByTag.compute(tag, (ignored, existing) -> {
+                Set<Stream> streams = existing == null ? ConcurrentHashMap.newKeySet() : existing;
+                streams.add(stream);
+                return streams;
+            });
+        }
 
         // Registered before catch-up: every invalidation is caught up, delivered live, or both.
         for (var entry : catchUp.entrySet()) {
@@ -162,14 +169,14 @@ public final class LiveHub implements AutoCloseable {
      */
     private static Set<String> claimedTags(String token) {
         try {
-            int dot = token == null ? -1 : token.indexOf('.');
+            int dot = token == null || token.length() > TagTokens.MAX_TOKEN_LENGTH ? -1 : token.indexOf('.');
             if (dot < 1) return Set.of();
             var payload = new String(java.util.Base64.getUrlDecoder().decode(token.substring(0, dot)),
                 java.nio.charset.StandardCharsets.UTF_8).split("\\|", -1);
             if (payload.length != 4) return Set.of();
             var claimed = new HashSet<String>();
             for (var tag : payload[3].split(" ")) if (Tags.isValid(tag)) claimed.add(tag);
-            return claimed.size() > 64 ? Set.of() : claimed;
+            return claimed;
         } catch (IllegalArgumentException malformed) {
             return Set.of();
         }

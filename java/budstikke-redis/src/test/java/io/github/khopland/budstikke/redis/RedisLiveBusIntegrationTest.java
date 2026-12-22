@@ -64,8 +64,8 @@ class RedisLiveBusIntegrationTest {
             paused = false;
             awaitRemoteDelivery(first.transport, remote);
             long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-            while (!everythingRemote.contains(duringOutage) && System.nanoTime() < deadline) Thread.sleep(10);
-            assertThat(everythingRemote).as("the publish that failed during the outage is resent").contains(duringOutage);
+            while (everythingRemote.stream().noneMatch(set -> set.containsAll(duringOutage)) && System.nanoTime() < deadline) Thread.sleep(10);
+            assertThat(everythingRemote).as("the publish that failed during the outage is resent").anyMatch(set -> set.containsAll(duringOutage));
         } finally {
             if (paused) REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
         }
@@ -122,7 +122,7 @@ class RedisLiveBusIntegrationTest {
             publisher.publish(event);
             // Earlier attempts that failed are resent too, so skip whatever arrives before this one.
             for (Set<String> received; (received = remote.poll(250, TimeUnit.MILLISECONDS)) != null; )
-                if (event.equals(received)) return;
+                if (received.containsAll(event)) return;
         }
         throw new AssertionError("Cross-instance delivery did not recover");
     }

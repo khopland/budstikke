@@ -26,7 +26,7 @@ The real-browser integration test needs the local Java artifacts and Playwright 
 ```bash
 ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml install -DskipTests
 cd js
-corepack pnpm exec playwright install chromium firefox
+corepack pnpm exec playwright install chromium firefox webkit
 corepack pnpm test:browser
 ```
 

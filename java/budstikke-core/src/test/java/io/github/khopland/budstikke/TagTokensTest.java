@@ -69,4 +69,12 @@ class TagTokensTest {
         var small = new TagTokens(SECRET, Duration.ofHours(1), 1);
         assertThatThrownBy(() -> small.sign(Set.of("a", "b"), "alice", READ_AT)).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test
+    void refusesToSignATokenThatWouldBeTooLongToVerify() {
+        var wide = new TagTokens(SECRET, Duration.ofHours(1), 1_000);
+        var tags = java.util.stream.IntStream.range(0, 200).mapToObj(i -> "t" + i + "x".repeat(100)).toList();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> wide.sign(tags, "alice", Instant.EPOCH))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("too long");
+    }
+
 }

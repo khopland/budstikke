@@ -20,7 +20,6 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import tools.jackson.databind.ObjectMapper;
 
 @AutoConfiguration
 @ConditionalOnClass(SseEmitter.class)
@@ -63,8 +62,8 @@ public class BudstikkeAutoConfiguration {
 
     @Bean @ConditionalOnMissingBean
     LiveController liveController(LiveHub hub, LiveSubjectResolver subjects, BudstikkeProperties properties,
-                                  BridgeMetrics metrics, ObjectMapper json) {
-        return new LiveController(hub, subjects, properties, metrics, json);
+                                  BridgeMetrics metrics) {
+        return new LiveController(hub, subjects, properties, metrics);
     }
 
     @Bean

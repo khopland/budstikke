@@ -11,7 +11,10 @@ import java.util.function.Consumer;
  * Implement this to carry invalidations over a transport of your own.
  */
 public interface LiveBus {
-    /** Sends {@code tags} to every node. Called after the writing transaction committed. */
+    /**
+     * Sends {@code tags} to every node. Called after the writing transaction committed, on the thread
+     * that made the write, so it must not wait for a slow or unreachable broker.
+     */
     void publish(Set<String> tags);
 
     /** Receives every set published on any node, until the returned subscription is closed. */

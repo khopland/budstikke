@@ -7,7 +7,7 @@
     <version>0.3.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Budstikke</name>
-    <description>Bridge backend update events to frontend query invalidation over Server-Sent Events.</description>
+    <description>Live HTTP queries for Spring MVC and TanStack Query over Server-Sent Events.</description>
     <url>https://github.com/khopland/budstikke</url>
 
     <modules>

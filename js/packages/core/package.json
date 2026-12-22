@@ -1,7 +1,14 @@
 {
   "name": "@khopland/budstikke",
   "version": "0.3.0-dev.0",
-  "description": "SSE client for invalidating frontend queries from backend update events.",
+  "description": "Live HTTP queries: a framework-free browser client that refetches when the tags a response read are invalidated.",
+  "keywords": [
+    "live-queries",
+    "realtime",
+    "server-sent-events",
+    "sse",
+    "cache-invalidation"
+  ],
   "type": "module",
   "sideEffects": false,
   "license": "Apache-2.0",

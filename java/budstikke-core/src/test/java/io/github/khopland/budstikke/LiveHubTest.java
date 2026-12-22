@@ -176,6 +176,38 @@ class LiveHubTest {
         assertThat(gaps).isEmpty();
     }
 
+    @Test
+    void openingWhileTheLastStreamOfATagClosesNeverLosesTheRegistration() throws Exception {
+        var token = hub.token(Set.of("a"), "alice", clock.instant());
+        for (int round = 0; round < 20_000; round++) {
+            var leaving = hub.open(List.of(token), List.of(), "alice", new RecordingSink());
+            var sink = new RecordingSink();
+            var barrier = new java.util.concurrent.CyclicBarrier(2);
+            var closer = Thread.ofVirtual().start(() -> {
+                try { barrier.await(); } catch (Exception failure) { throw new IllegalStateException(failure); }
+                leaving.close();
+            });
+            barrier.await();
+            var subscription = hub.open(List.of(token), List.of(), "alice", sink);
+            closer.join();
+            hub.publish(Set.of("a"));
+            assertThat(sink.events).as("round %d", round).containsExactly("ready:0", "a");
+            subscription.close();
+        }
+    }
+
+    @Test
+    void rejectedTokensReportEveryClaimedTagWhenTheTagLimitIsRaised() {
+        var wide = LiveHub.builder(new InMemoryBus(), TagTokensTest.SECRET).clock(clock).maxTagsPerToken(100).build();
+        var tags = java.util.stream.IntStream.range(0, 100).mapToObj(i -> "tag:" + i).collect(java.util.stream.Collectors.toSet());
+        var sink = new RecordingSink();
+
+        wide.open(List.of(), List.of(wide.token(tags, "mallory", clock.instant())), "alice", sink);
+
+        assertThat(sink.events).hasSize(2).first().isEqualTo("ready:1");
+        assertThat(sink.events.get(1).split(",")).containsExactlyInAnyOrderElementsOf(tags);
+    }
+
     static final class RecordingSink implements LiveSink {
         final List<String> events = Collections.synchronizedList(new ArrayList<>());
         @Override public void ready(int rejected) { events.add("ready:" + rejected); }

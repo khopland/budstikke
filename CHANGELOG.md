@@ -37,6 +37,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The subscribe endpoint enforces `max-request-bytes` while reading the body, also for chunked
   requests.
 
+- Redis publishes happen on a background thread with retries, so a slow or unreachable Redis no
+  longer blocks the thread that made the write. Large sets are split into messages of at most 64 tags.
+- `Live.invalidate` from an after-commit callback, such as a `@TransactionalEventListener`, is
+  published instead of lost. A commit whose outcome is unknown publishes too.
+- Fixed a race where a stream opening while the last other stream of a tag closed never received that
+  tag's invalidations.
+- The browser client backs off when consecutive streams reject tokens or die right after becoming
+  ready, instead of refetching in a tight loop, and reports an endpoint that answers with something
+  other than an event stream, such as a login page.
+- Rejected tokens with more than 64 tags are reported stale when `max-tags-per-token` is raised, and
+  tokens too long to verify are refused when signed.
+- The protocol and Redis JSON no longer depend on the application's Jackson configuration.
+- CI also covers JDK 25 and WebKit.
+
 ### Earlier unreleased changes
 
 - Redis and in-memory runnable examples.
