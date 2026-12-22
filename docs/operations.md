@@ -50,6 +50,20 @@ The bus is not durable, so it makes up for outages in two ways:
 Local writes always reach local streams. Alert on the Redis state and failures. HTTP stays
 authoritative throughout.
 
+## Capacity
+
+Size `max-connections` above the number of open tabs you expect per node:
+
+- **Leave headroom for moves.** A tab that starts reading new tags opens its new stream before
+  closing the old one. On a node at its limit that is refused with `503`: the tab stays live for what
+  it already reads, and the client retries with backoff.
+- **Closed tabs linger.** A node notices a closed connection only when a write to it fails, up to two
+  heartbeat intervals later, and the stream counts until then. A node that has to refuse a stream
+  checks all of its streams at once, so a mass reconnect recovers in a second or two.
+
+The [load test](../loadtest/README.md) runs two nodes, Redis and nginx, and checks that no tab is left
+stale. Run it on your own hardware for numbers that mean something there.
+
 ## HTTP caching
 
 Responses that call `live.reads(...)` carry a token bound to the current user. Do not let a shared
@@ -57,7 +71,8 @@ cache (CDN or proxy) store them: mark them `Cache-Control: private` or `no-store
 
 ## Restarts and shutdown
 
-On shutdown the node closes its streams. Clients reconnect elsewhere with all their tokens marked
+On shutdown the node refuses new streams and closes the open ones before the web server's graceful
+shutdown starts, so they do not hold it up. Clients reconnect elsewhere with all their tokens marked
 fresh. Tokens read before the new node's catch-up horizon (for a fresh node, its start time) are
 reported stale and their queries refetch once. Expect a short burst of refetches after a deploy.
 

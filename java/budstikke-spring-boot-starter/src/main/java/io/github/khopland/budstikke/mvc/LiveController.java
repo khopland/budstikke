@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -34,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** The protocol v2 stream endpoint: {@code POST} tokens, receive {@code ready} and {@code invalidate} events. */
 @RestController
-public final class LiveController {
+public final class LiveController implements SmartLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger(LiveController.class);
     private static final AtomicLong NEXT_WARNING = new AtomicLong();
 
@@ -50,6 +51,8 @@ public final class LiveController {
         return thread;
     });
     private final Set<Stream> streams = ConcurrentHashMap.newKeySet();
+    private volatile boolean running;
+    private final AtomicLong nextProbe = new AtomicLong(System.nanoTime());
 
     /** The subscribe request body. */
     public record SubscribeRequest(Integer v, List<String> covered, List<String> fresh) {}
@@ -73,8 +76,11 @@ public final class LiveController {
 
         var stream = new Stream(new SseEmitter(properties.getConnectionTimeout().toMillis()));
         synchronized (streams) {
-            if (streams.size() >= properties.getMaxConnections())
+            if (!running) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Shutting down");
+            if (streams.size() >= properties.getMaxConnections()) {
+                probe();
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Too many live streams");
+            }
             streams.add(stream);
         }
         try {
@@ -93,15 +99,39 @@ public final class LiveController {
             .body(stream.emitter);
     }
 
+    /**
+     * Writes to every stream now, at most once a second. A closed connection shows only when writing to
+     * it fails, usually the second time, so without this the streams lost in a proxy restart would keep
+     * their clients from reconnecting for two heartbeat intervals.
+     */
+    private void probe() {
+        long now = System.nanoTime(), next = nextProbe.get();
+        if (now - next >= 0 && nextProbe.compareAndSet(next, now + TimeUnit.SECONDS.toNanos(1)))
+            streams.forEach(Stream::beat);
+    }
+
     /** The number of streams open on this node. */
     public int streamCount() { return streams.size(); }
 
-    @PreDestroy
-    public void shutdown() {
+    @Override public void start() { running = true; }
+    @Override public boolean isRunning() { return running; }
+
+    /**
+     * Ends every stream and refuses new ones. In the default phase this comes before the web server's
+     * graceful shutdown, which would otherwise wait for the streams until it times out.
+     */
+    @Override
+    public void stop() {
+        synchronized (streams) { running = false; }
         streams.forEach(stream -> {
             stream.close();
             try { stream.emitter.complete(); } catch (IllegalStateException ignored) {}
         });
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        stop();
         scheduler.shutdownNow();
     }
 
@@ -158,10 +188,12 @@ public final class LiveController {
             emitter.onError(ignored -> close());
             subscription = hub.open(covered, fresh, subject, this);
             long interval = properties.getHeartbeatInterval().toMillis();
-            heartbeat = scheduler.scheduleAtFixedRate(() -> {
-                if (heartbeatQueued.compareAndSet(false, true)) signals.offer(Signal.HEARTBEAT);
-            }, interval, interval, TimeUnit.MILLISECONDS);
+            heartbeat = scheduler.scheduleAtFixedRate(this::beat, interval, interval, TimeUnit.MILLISECONDS);
             writer = Thread.ofVirtual().name("budstikke-stream").start(this::write);
+        }
+
+        private void beat() {
+            if (heartbeatQueued.compareAndSet(false, true)) signals.offer(Signal.HEARTBEAT);
         }
 
         @Override

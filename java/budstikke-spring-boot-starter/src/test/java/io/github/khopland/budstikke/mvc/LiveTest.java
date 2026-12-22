@@ -152,8 +152,10 @@ class LiveTest {
             @Override public void ready(int rejected) { events.add("ready:" + rejected); }
             @Override public void invalidate(Set<String> tags) { events.addAll(tags); }
         });
+        assertThat(events).first().isEqualTo("ready:0");
+        events.clear(); // The hub just started, so opening the stream also reported the tag stale.
         live.invalidate("list:42");
-        assertThat(events).containsExactly("ready:0", "list:42");
+        assertThat(events).containsExactly("list:42");
     }
 
     private void bind() {
