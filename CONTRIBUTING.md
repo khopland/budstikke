@@ -42,8 +42,7 @@ promise replay, persistence, ordering across connections, or exactly-once delive
 controls at trust boundaries are not optional.
 
 Maven verification can reject binary- or source-incompatible Java changes relative to
-`api.baseline.version` in `java/pom.xml`. The check is switched off (`japicmp.skip`) while protocol
-v2 deliberately breaks the 0.2.0 API; turn it back on once a v2 release is the baseline. TypeScript API reports are checked into each package's
+`api.baseline.version` in `java/pom.xml`, the latest release. TypeScript API reports are checked into each package's
 `etc` directory. When a TypeScript API change is intentional, run `corepack pnpm update:api` after
 the build and include the report diff in the review. Update the Java baseline only after the new
 stable version has been published.

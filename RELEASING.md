@@ -30,6 +30,7 @@ Maven Central. Publishing the GitHub release is the only approval.
    ```
 
    Set the version in both `js/packages/*/package.json` files to match, for example `0.5.0-dev.0`.
+   In `java/pom.xml`, point `api.baseline.version` at the release so API changes are checked against it.
 
 ## Trying a release first
 
@@ -52,5 +53,8 @@ registry accepts the same version twice.
   hand and approve it under *Staged Packages*.
 - **Maven Central:** the `io.github.khopland` namespace is verified on the
   [Central Portal](https://central.sonatype.com).
-- **Secrets:** `CENTRAL_USERNAME`, `CENTRAL_PASSWORD`, `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`.
+- **Secrets:** `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` are repository secrets. `CENTRAL_USERNAME` and
+  `CENTRAL_PASSWORD`, the Central Portal user token, are secrets of the `release` environment, which
+  override repository secrets with the same name. If the upload fails with a 401, replace them there:
+  `gh secret set CENTRAL_USERNAME --env release`, then the same for `CENTRAL_PASSWORD`.
 - **Environment:** `release` accepts `main` and `v*` tags.
