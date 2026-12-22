@@ -87,6 +87,55 @@ describe("createLiveQueries", () => {
     unsubscribe();
   });
 
+  /** Responses whose headers arrive at once and whose body arrives when the test finishes it. */
+  function slowBodies(liveQueries: ReturnType<typeof setup>["liveQueries"]) {
+    const finish: ((body: string) => void)[] = [];
+    const queryFn = liveQueries.queryFn<string>(async () => {
+      const token = `a#${finish.length + 1}`;
+      return new Response(new ReadableStream({
+        start: (controller) => void finish.push((body) => {
+          controller.enqueue(new TextEncoder().encode(body));
+          controller.close();
+        }),
+      }), { headers: { "Live-Tags": "a", "Live-Token": token } });
+    }, (response) => response.text());
+    return { queryFn, finish };
+  }
+
+  it("refetches once after a first load that an invalidation overtook", async () => {
+    const { queryClient, live, watched, liveQueries } = setup();
+    const { queryFn, finish } = slowBodies(liveQueries);
+    const observer = new QueryObserver(queryClient, { queryKey: ["a"], queryFn });
+    const unsubscribe = observer.subscribe(() => {});
+    await vi.waitFor(() => expect(watched.size).toBe(1));
+
+    live.invalidate(["a"]);
+    live.invalidate(["a"]);
+    expect(finish).toHaveLength(1);
+    finish[0]!("before the write");
+    await vi.waitFor(() => expect(finish).toHaveLength(2));
+    finish[1]!("after the write");
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe("after the write"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finish).toHaveLength(2);
+    expect(observer.getCurrentResult().fetchStatus).toBe("idle");
+    unsubscribe();
+  });
+
+  it("keeps the invalidation when it overtakes the fetch of an unobserved query", async () => {
+    const { queryClient, live, liveQueries } = setup();
+    const { queryFn, finish } = slowBodies(liveQueries);
+    const load = queryClient.fetchQuery({ queryKey: ["a"], queryFn });
+    await vi.waitFor(() => expect(finish).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // the headers are read
+
+    live.invalidate(["a"]);
+    finish[0]!("before the write");
+    await load;
+    await vi.waitFor(() => expect(queryClient.getQueryState(["a"])?.isInvalidated).toBe(true));
+    expect(finish).toHaveLength(1);
+  });
+
   it("invalidates only queries whose token named the tag, including inactive ones", async () => {
     const { queryClient, live, liveQueries } = setup();
     await queryClient.fetchQuery(liveQueries.query(["a"], "/api/a"));

@@ -87,7 +87,8 @@ useQuery({
 await liveQueries.fetch(`/api/lists/${id}/todos`, { method: "POST", body });
 ```
 
-Each observed query watches the token from its latest response. When nothing observes the query any
+Each observed query watches the token from its latest response, so a query should make one request; see
+[one token per query](../js/packages/tanstack-query/README.md#one-token-per-query). When nothing observes the query any
 more, its token is released, and the stream closes when nothing is watched. If your app enforces CSRF tokens on every
 `POST`, pass them with `createLive({ headers: () => ({ "X-XSRF-TOKEN": token }) })`.
 

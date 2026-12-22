@@ -69,6 +69,8 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
   const cache = queryClient.getQueryCache();
   const byHash = new Map<string, Tracked>();
   const byTag = new Map<string, Set<string>>();
+  /** Queries invalidated during a fetch that TanStack Query lets finish; its result may predate the write. */
+  const staleOnArrival = new Set<string>();
   let disposed = false;
 
   const observed = (hash: string) => (cache.get(hash)?.getObserversCount() ?? 0) > 0;
@@ -111,6 +113,18 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
     }
   };
 
+  const invalidateHashes = (hashes: ReadonlySet<string>) =>
+    void queryClient.invalidateQueries({ predicate: (query) => hashes.has(query.queryHash) });
+
+  /**
+   * Whether invalidating the query leaves its running fetch alone. Only an active query that already
+   * has data is fetched anew; for the others the running fetch would clear the invalidation when it succeeds.
+   */
+  const keepsFetching = (hash: string) => {
+    const query = cache.get(hash);
+    return query !== undefined && query.state.fetchStatus !== "idle" && (query.state.data === undefined || !query.isActive());
+  };
+
   const track = (queryKey: QueryKey, token: LiveToken | undefined, since?: number) => {
     const query = cache.find({ queryKey, exact: true });
     if (query) trackHash(query.queryHash, token, since);
@@ -118,8 +132,19 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
 
   const unsubscribeCache = cache.subscribe((event) => {
     const hash = event.query.queryHash;
-    if (event.type === "removed") untrack(hash);
-    else if (event.type === "observerAdded") {
+    if (event.type === "removed") {
+      staleOnArrival.delete(hash);
+      untrack(hash);
+    } else if (event.type === "updated") {
+      const { action } = event;
+      // A manual success is setQueryData, which does not end the fetch.
+      const settled = action.type === "error" || (action.type === "success" && !action.manual);
+      if (!settled || !staleOnArrival.delete(hash) || action.type === "error") return;
+      // Let TanStack Query finish the settled fetch before it starts the next one.
+      queueMicrotask(() => {
+        if (!disposed) invalidateHashes(new Set([hash]));
+      });
+    } else if (event.type === "observerAdded") {
       const tracked = byHash.get(hash);
       if (tracked && !disposed) watch(tracked);
     } else if (event.type === "observerRemoved" && !observed(hash)) {
@@ -130,7 +155,9 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
   const unsubscribeLive = live.onInvalidate((tags) => {
     const hashes = new Set<string>();
     for (const tag of tags) for (const hash of byTag.get(tag) ?? []) hashes.add(hash);
-    if (hashes.size) void queryClient.invalidateQueries({ predicate: (query) => hashes.has(query.queryHash) });
+    if (!hashes.size) return;
+    for (const hash of hashes) if (keepsFetching(hash)) staleOnArrival.add(hash);
+    invalidateHashes(hashes);
   });
 
   const queryFn: LiveQueries["queryFn"] = (fetcher, parse = (response) => response.json()) => async (context) => {
@@ -159,6 +186,7 @@ export function createLiveQueries(live: Live, queryClient: QueryClient, options:
       disposed = true;
       unsubscribeCache();
       unsubscribeLive();
+      staleOnArrival.clear();
       for (const hash of [...byHash.keys()]) untrack(hash);
     },
   };

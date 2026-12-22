@@ -46,7 +46,7 @@
     "update:api": "api-extractor run --local"
   },
   "peerDependencies": {
-    "@khopland/budstikke": "workspace:*",
+    "@khopland/budstikke": "workspace:^",
     "@tanstack/query-core": "catalog:"
   },
   "devDependencies": {

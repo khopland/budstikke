@@ -26,3 +26,13 @@ await liveQueries.fetch("/api/orders", { method: "POST", body })
 A query's token is watched while something observes the query, such as a mounted `useQuery`. When
 the query is observed again, its token is watched again and the server catches it up. Refetches
 that read the same tags reuse the open stream. Custom `queryKeyHashFn`s are not supported.
+
+## One token per query
+
+A query keeps one token: the one from its latest response. This matters when a query makes several
+requests:
+
+- **Several requests in one query function:** only the last response's tags are watched. Make one
+  query per request, or one endpoint that reads everything.
+- **Infinite queries:** only the last fetched page's tags are watched. Have every page read the same
+  collection tag, such as `orders`, rather than tags of its own.
