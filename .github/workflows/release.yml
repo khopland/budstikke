@@ -1,35 +1,82 @@
+# Publishing a GitHub release tagged v<version> publishes that version to npm and Maven Central.
+# RELEASING.md has the steps and the one-time setup.
+#
+# The version comes from the tag, so nothing in the repository has to be bumped first. A pre-release
+# tag such as v1.2.0-rc.1 runs the same build, publishes to npm under the `next` tag, and signs the
+# Maven artifacts without uploading them.
 name: Release
 
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
-      npm_artifact_run_id:
-        description: Release run containing the verified npm tarballs
-        required: true
-        type: string
-      release_tag:
-        description: Tag used in the npm artifact name
+      tag:
+        description: Tag of a published GitHub release, to retry a release that failed
         required: true
         type: string
 
-permissions:
-  actions: read
-  contents: read
-  id-token: write
+permissions: {}
+
+# Retry Maven Central downloads that are rate limited (429) or fail on the server.
+env:
+  MAVEN_OPTS: >-
+    -Daether.transport.http.retryHandler.count=6
+    -Daether.transport.http.retryHandler.interval=2000
+    -Daether.transport.http.retryHandler.intervalMax=30000
+    -Daether.transport.http.retryHandler.serviceUnavailable=429,500,502,503,504
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   verify:
-    if: github.event_name == 'push'
-    name: Verify release candidate
+    name: Build and test the release
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
+      - name: Resolve the release version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          version=${RELEASE_TAG#v}
+          if [[ "$RELEASE_TAG" != v* || ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.]+)?$ || "$version" == *SNAPSHOT* ]]; then
+            echo "::error::Tag $RELEASE_TAG is not a release tag such as v1.2.0 or v1.2.0-rc.1."
+            exit 1
+          fi
+          if [[ $(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft) != false ]]; then
+            echo '::error::Publish the GitHub release before running the release workflow.'
+            exit 1
+          fi
+          {
+            echo "tag=$RELEASE_TAG"
+            echo "version=$version"
+            [[ "$version" == *-* ]] && echo prerelease=true || echo prerelease=false
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          persist-credentials: false
+      - name: Check CHANGELOG.md
+        if: steps.version.outputs.prerelease == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! grep -qE "^## ${VERSION//./\\.} - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error file=CHANGELOG.md::CHANGELOG.md has no '## $VERSION - <date>' section. Move what is under Unreleased to it before releasing."
+            exit 1
+          fi
+      # Release builds never read the caches that other workflows write to.
       - uses: pnpm/action-setup@v6
         with:
           version: 11.29.1
@@ -37,33 +84,33 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
-          cache-dependency-path: '**/pom.xml'
       - uses: actions/setup-node@v7
         with:
           node-version: '22.18.0'
-          cache: pnpm
-          cache-dependency-path: js/pnpm-lock.yaml
       - run: corepack enable
-      - name: Require matching project and tag versions
+      - name: Use the Maven Central mirror
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
+      - name: Set the version
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${VERSION#v}"
-          test "$(./mvnw -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)" = "$VERSION"
-          test "$(node -p "require('./js/packages/core/package.json').version")" = "$VERSION"
-          test "$(node -p "require('./js/packages/tanstack-query/package.json').version")" = "$VERSION"
+          ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion="$VERSION" -DprocessAllModules -DgenerateBackupPoms=false
+          cd js
+          pnpm install --frozen-lockfile
+          pnpm --filter './packages/**' -r exec npm version "$VERSION" --no-git-tag-version --allow-same-version
       - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release clean install -Dgpg.skip=true
       - name: Verify staged Maven artifacts in a clean consumer
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p maven-release-candidate/io/github/khopland
           cp -R ~/.m2/repository/io/github/khopland/budstikke maven-release-candidate/io/github/khopland/
           ./mvnw --batch-mode --no-transfer-progress -f release-consumer/java/pom.xml \
             -Dmaven.repo.local="$RUNNER_TEMP/budstikke-consumer-m2" \
             -Dcandidate.repository="file://$GITHUB_WORKSPACE/maven-release-candidate" \
-            -Dbudstikke.version="${GITHUB_REF_NAME#v}" \
+            -Dbudstikke.version="$VERSION" \
             verify
-      - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test
+      - run: pnpm build && pnpm typecheck && pnpm test
         working-directory: js
       - name: Verify and stage npm packages
         run: pnpm check:packages
@@ -72,39 +119,18 @@ jobs:
           BUDSTIKKE_PACK_DIR: ${{ github.workspace }}/npm-packages
       - uses: actions/upload-artifact@v7
         with:
-          name: npm-release-${{ github.ref_name }}
+          name: npm-release-${{ steps.version.outputs.tag }}
           path: npm-packages
           if-no-files-found: error
-
-  maven-central:
-    name: Publish signed Maven Central artifacts
-    needs: verify
-    runs-on: ubuntu-latest
-    environment: release
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-          cache-dependency-path: '**/pom.xml'
-          server-id: central
-          server-username: CENTRAL_USERNAME
-          server-password: CENTRAL_PASSWORD
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: GPG_PASSPHRASE
-      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pcentral-release clean deploy
-        env:
-          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
-          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          overwrite: true
 
   npm:
     name: Publish verified npm tarballs with OIDC
     needs: verify
     runs-on: ubuntu-latest
     environment: release
+    permissions:
+      id-token: write
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -113,32 +139,56 @@ jobs:
       - run: npm install --global npm@11.21.3
       - uses: actions/download-artifact@v8
         with:
-          name: npm-release-${{ github.ref_name }}
+          name: npm-release-${{ needs.verify.outputs.tag }}
           path: npm-packages
-      - run: for package in ./npm-packages/*.tgz; do npm publish "$package" --access public; done
-
-  npm-retry:
-    name: Retry verified npm publication with OIDC
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    environment: release
-    steps:
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22.18.0'
-          registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11.21.3
-      - name: Download tarballs from the verified release run
+      # A retry skips the packages that already went out, because npm refuses the same version twice.
+      - name: Publish
         env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.npm_artifact_run_id }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "npm-release-$RELEASE_TAG" --dir npm-packages
-      - run: for package in ./npm-packages/*.tgz; do npm publish "$package" --access public; done
+          VERSION: ${{ needs.verify.outputs.version }}
+          DIST_TAG: ${{ needs.verify.outputs.prerelease == 'true' && 'next' || 'latest' }}
+        run: |
+          for name in budstikke budstikke-tanstack; do
+            if [[ "$(npm view "@khopland/$name@$VERSION" version 2>/dev/null)" == "$VERSION" ]]; then
+              echo "::notice::@khopland/$name@$VERSION is already on npm."
+            else
+              npm publish "./npm-packages/khopland-$name-$VERSION.tgz" --access public --tag "$DIST_TAG"
+            fi
+          done
 
-  complete:
-    name: Release complete
-    needs: [maven-central, npm]
+  maven-central:
+    name: Publish signed Maven Central artifacts
+    # A Maven Central release cannot be taken back, so it waits until npm has succeeded.
+    needs: [verify, npm]
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: read
     steps:
-      - run: echo "Both Maven Central and npm publication completed for ${{ github.ref_name }}"
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.verify.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+      - name: Use the Maven Central mirror
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
+      - name: Set the version
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion="$VERSION" -DprocessAllModules -DgenerateBackupPoms=false
+      # The verify job ran the tests on this tag.
+      - name: Sign, and publish unless this is a pre-release
+        env:
+          GOAL: ${{ needs.verify.outputs.prerelease == 'true' && 'verify' || 'deploy' }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pcentral-release clean "$GOAL" -DskipTests

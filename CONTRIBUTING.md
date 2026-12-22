@@ -48,4 +48,6 @@ v2 deliberately breaks the 0.2.0 API; turn it back on once a v2 release is the b
 the build and include the report diff in the review. Update the Java baseline only after the new
 stable version has been published.
 
+Maintainers release by publishing a GitHub release; see [`RELEASING.md`](RELEASING.md).
+
 By contributing, you agree that your contribution is licensed under Apache-2.0.
