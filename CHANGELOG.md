@@ -49,7 +49,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Rejected tokens with more than 64 tags are reported stale when `max-tags-per-token` is raised, and
   tokens too long to verify are refused when signed.
 - The protocol and Redis JSON no longer depend on the application's Jackson configuration.
-- CI also covers JDK 25 and WebKit.
+- CI also covers JDK 25 and WebKit, and runs the TanStack adapter on the oldest supported version.
+- A [migration guide](docs/migrating-from-sse-query-bridge.md) from SSE Query Bridge 0.2.0.
+- Every published Java module comes with a CycloneDX SBOM, and CI scans dependencies for known
+  vulnerabilities.
 - A load test in `loadtest/` that fails when any simulated tab misses a write.
 - Fixed a lost invalidation when a tab moved to a new stream while the old one still held a write in
   its coalescing window. Covered tokens are now caught up for the last moments (`LiveHub`

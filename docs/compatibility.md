@@ -9,7 +9,7 @@ narrow: a runtime that happens to work outside these rows is not yet a support p
 | Spring Boot | 4.2.x | CI currently pins 4.2.1; Spring MVC only. WebFlux is out of scope. |
 | Browser transport | Streaming `fetch` in Chromium, Firefox and WebKit | The versions bundled with Playwright 1.66.1 run the real-browser test. Same-origin credentials only. |
 | JavaScript tooling | Node 22.18+, ESM-only packages | CI pins Node 22.18.0. Node is not required in the browser runtime. |
-| TanStack Query | 5.81.5 through 5.x | The adapter peers on `@tanstack/query-core` and indexes queries by the tags their responses report. |
+| TanStack Query | 5.81.5 through 5.x | CI runs the adapter tests and type check on 5.81.5 and on the newest version in the lockfile. The adapter peers on `@tanstack/query-core` and indexes queries by the tags their responses report. |
 | React example | 19.x | React is not a library dependency and no React-specific package is planned for v1. |
 | Redis | Redis 8 Pub/Sub | Optional multi-node broadcast; no replay. |
 | Protocol | v2 | Tags, signed tokens and catch-up. Incompatible wire changes require a new version. |

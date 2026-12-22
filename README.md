@@ -12,6 +12,8 @@ the stream only ever says "refetch".
 > **Status:** experimental. [Protocol v2](docs/protocol-v2.md) replaces v1 completely; the
 > v2 packages are unreleased.
 
+![Two browser tabs side by side: a todo added or ticked in one tab appears in the other at once.](docs/images/two-tabs.gif)
+
 ```java
 @GetMapping("/api/lists/{id}/todos")
 List<Todo> todos(@PathVariable long id) {
@@ -39,9 +41,23 @@ No topic-to-query-key mapping and no access policy to write. Tokens are signed f
 user, so a browser can subscribe to a tag only if a query it was allowed to run reported it. A write
 that lands between a query's read and its subscription is caught up, not lost.
 
+## When to use it
+
+| | What you add | Writes the browser hears about | Better choice when |
+| --- | --- | --- | --- |
+| **Budstikke** | A line in each query and each write | Those that call `invalidate` | You have Spring MVC and TanStack Query and want pages to stay fresh |
+| Polling | A refetch interval | All of them, up to one interval late | A delay is fine and the queries are cheap |
+| WebSockets or your own SSE | Message types, routing, authorization and reconnect handling | Those you send | You need to push data or talk both ways, as in chat or shared editing |
+| Convex | Its database and server functions, in place of yours | All of them, tracked for you | You are starting fresh and can build on its platform |
+
+Budstikke does not see writes that skip your application, such as a manual SQL update, unless
+something calls `invalidate` for them. Every invalidation costs one refetch per open query that read
+the tag, so it does not suit data that changes many times a second.
+
 ## Start here
 
 - [Quickstart](docs/quickstart.md): install, wire up, and run the examples
+- [Migrating from SSE Query Bridge](docs/migrating-from-sse-query-bridge.md): what changed since 0.2.0
 - [Protocol v2](docs/protocol-v2.md): headers, tokens, catch-up and stream events
 - [Tag design](docs/tags.md): choose what a query depends on
 - [Custom buses](docs/custom-buses.md): carry invalidations between nodes over your own transport

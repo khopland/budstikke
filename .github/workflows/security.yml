@@ -1,0 +1,62 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    name: Known vulnerabilities in dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - name: Write the SBOM of every published Java module
+        run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pcentral-release package -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+      - name: Scan the SBOMs and the pnpm lockfile against OSV
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
+        with:
+          scan-args: |-
+            scan
+            source
+            --lockfile=java/budstikke-core/target/bom.json
+            --lockfile=java/budstikke-spring-boot-starter/target/bom.json
+            --lockfile=java/budstikke-redis/target/bom.json
+            --lockfile=js/pnpm-lock.yaml
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    # Code scanning is free for public repositories only, so this starts when the repository opens.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
