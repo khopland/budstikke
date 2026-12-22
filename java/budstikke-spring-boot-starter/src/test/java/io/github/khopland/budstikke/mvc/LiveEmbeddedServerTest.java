@@ -32,7 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     classes = {LiveEmbeddedServerTest.App.class, LiveEmbeddedServerTest.Wiring.class},
     properties = {"budstikke.heartbeat-interval=50ms", "budstikke.connection-timeout=5s",
-        "budstikke.coalesce-window=5ms", "budstikke.clock-skew=0s", "budstikke.max-request-bytes=4096"})
+        "budstikke.coalesce-window=5ms", "budstikke.clock-skew=0s", "budstikke.max-request-bytes=4096",
+        // The application's JSON settings must not leak into the protocol.
+        "spring.jackson.property-naming-strategy=UPPER_CAMEL_CASE", "spring.jackson.serialization.indent-output=true"})
 class LiveEmbeddedServerTest {
     @EnableAutoConfiguration static class App {}
     @LocalServerPort int port;

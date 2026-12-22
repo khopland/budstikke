@@ -120,6 +120,8 @@ interface Stream {
   complete: boolean;
   /** The mark at which the stream became ready. */
   readyMark: number;
+  /** When the stream became ready, in epoch milliseconds. */
+  readyAt: number;
 }
 
 interface Selection {
@@ -156,6 +158,10 @@ class LiveClient implements Live {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #timerDue = Infinity;
   #attempt = 0;
+  /** Consecutive streams that became ready with rejected tokens. */
+  #rejections = 0;
+  /** No stream is opened before this time, in epoch milliseconds. */
+  #notBefore = 0;
   #state: LiveState = "idle";
 
   constructor(options: LiveOptions) {
@@ -276,6 +282,8 @@ class LiveClient implements Live {
       this.#setState("idle");
       return;
     }
+    const wait = this.#notBefore - Date.now();
+    if (wait > 0) return this.#schedule(wait);
     const wanted = this.#select();
     this.#reportLeft(wanted.left);
     if (this.#pending && sameSet(this.#pending.tokens, wanted.tokens)) return;
@@ -293,6 +301,7 @@ class LiveClient implements Live {
       ready: false,
       complete: false,
       readyMark: Infinity,
+      readyAt: 0,
     };
     this.#pending = stream;
     if (!this.#active) this.#setState(this.#state === "reconnecting" ? "reconnecting" : "connecting");
@@ -347,6 +356,9 @@ class LiveClient implements Live {
       if (PERMANENT_STATUSES.has(response.status))
         throw new PermanentStreamError(`Live stream refused with HTTP ${response.status}; not retrying until the watched queries change`);
       if (!response.ok || !response.body) throw new Error(`Live stream failed with HTTP ${response.status}`);
+      const contentType = response.headers.get("Content-Type");
+      if (contentType && !/^text\/event-stream\b/i.test(contentType))
+        throw new Error(`Live stream endpoint answered with ${contentType} instead of text/event-stream`);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       const parser = new SseParser((event, data) => this.#handle(stream, event, data));
@@ -364,6 +376,8 @@ class LiveClient implements Live {
       this.#lost(stream, !(error instanceof PermanentStreamError));
     } finally {
       if (watchdog !== undefined) clearTimeout(watchdog);
+      // Frees the connection when the response was refused without reading its body.
+      stream.abort.abort();
     }
   }
 
@@ -392,6 +406,7 @@ class LiveClient implements Live {
     stream.ready = true;
     stream.complete = complete;
     stream.readyMark = ++this.#mark;
+    stream.readyAt = Date.now();
     this.#lastInvalidated.clear();
     const previous = this.#active;
     this.#active = stream;
@@ -403,13 +418,18 @@ class LiveClient implements Live {
       entry.covered = stream.tokens.has(token);
       if (!entry.covered) missing = true;
     }
-    this.#attempt = 0;
+    // One rejection is ordinary, such as an expired token, and heals with the refetch. When the
+    // fresh tokens are rejected too, the server cannot verify its own tokens: slow the refetches down.
+    if (complete) this.#rejections = 0;
+    else if (++this.#rejections > 1) this.#notBefore = Date.now() + this.#backoff(this.#rejections - 2);
     this.#setState("live");
     if (missing) this.#schedule(this.#debounceMs);
   }
 
   #lost(stream: Stream, retry: boolean): void {
     if (stream === this.#active) {
+      // A stream that dies right after it became ready counts as another failed attempt.
+      if (Date.now() - stream.readyAt >= this.#reconnect.max) this.#attempt = 0;
       // Coverage lapsed: everything goes back as fresh, so the server catches it up.
       this.#active = undefined;
       this.#lastInvalidated.clear();
@@ -422,9 +442,13 @@ class LiveClient implements Live {
     if (!this.#active) this.#setState("reconnecting");
     // A refused request is sent again only when the watched tokens change and #reconcile runs.
     if (!retry) return;
-    const base = Math.min(this.#reconnect.max, this.#reconnect.min * 2 ** this.#attempt++);
     this.#clearTimer();
-    this.#schedule(base / 2 + Math.random() * (base / 2));
+    this.#schedule(this.#backoff(this.#attempt++));
+  }
+
+  #backoff(attempt: number): number {
+    const base = Math.min(this.#reconnect.max, this.#reconnect.min * 2 ** attempt);
+    return base / 2 + Math.random() * (base / 2);
   }
 
   #setState(state: LiveState): void {

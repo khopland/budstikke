@@ -20,6 +20,9 @@ is the reference implementation.
   message to one node.
 - **Local first.** Deliver to local subscribers before sending to the broker, so a single node keeps
   working while the broker is down. `InMemoryBus` does the local part for you.
+- **Never block the writer.** `publish` runs on the request thread, right after its commit. Hand
+  the message to an asynchronous producer or a sender thread, so a stalled broker does not stall
+  writes.
 - **No echoes.** Tag broker messages with a node id and ignore your own when the broker sends them
   back; otherwise local subscribers receive everything twice.
 - **Best effort.** Losing or duplicating a set is allowed. Delivering a set before it was published
@@ -51,7 +54,7 @@ final class BrokerBus implements LiveBus, AutoCloseable {
 
     @Override public void publish(Set<String> tags) {
         local.publish(tags);                         // local delivery survives broker failure
-        try { send(new Envelope(nodeId, List.copyOf(tags))); }
+        try { sendAsync(new Envelope(nodeId, List.copyOf(tags))); }  // must not wait for the broker
         catch (RuntimeException failure) { report(failure); }
     }
 

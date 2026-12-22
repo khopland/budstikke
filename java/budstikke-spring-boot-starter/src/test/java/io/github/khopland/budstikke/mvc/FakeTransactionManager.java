@@ -8,6 +8,8 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 final class FakeTransactionManager extends AbstractPlatformTransactionManager {
     private static final ThreadLocal<Tx> CURRENT = new ThreadLocal<>();
 
+    boolean failCommit;
+
     private static final class Tx { boolean active; }
 
     @Override protected Object doGetTransaction() {
@@ -19,7 +21,9 @@ final class FakeTransactionManager extends AbstractPlatformTransactionManager {
     @Override protected void doBegin(Object transaction, TransactionDefinition definition) { ((Tx) transaction).active = true; }
     @Override protected Object doSuspend(Object transaction) { CURRENT.set(new Tx()); return transaction; }
     @Override protected void doResume(Object transaction, Object suspended) { CURRENT.set((Tx) suspended); }
-    @Override protected void doCommit(DefaultTransactionStatus status) {}
+    @Override protected void doCommit(DefaultTransactionStatus status) {
+        if (failCommit) throw new org.springframework.transaction.TransactionSystemException("connection lost during commit");
+    }
     @Override protected void doRollback(DefaultTransactionStatus status) {}
     @Override protected void doCleanupAfterCompletion(Object transaction) { ((Tx) transaction).active = false; }
 }

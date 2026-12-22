@@ -108,6 +108,7 @@ Responses:
 | --- | --- |
 | `200 text/event-stream` | The stream opened. |
 | `400` | The body is malformed, has no tokens, or exceeds a limit. |
+| `413` | The body is larger than the server accepts. |
 | `503` | The node has reached its connection limit. |
 
 Invalid tokens never fail the request. Their tags are reported as invalidated so the client
@@ -137,7 +138,8 @@ Because live delivery is registered before catch-up is computed, an invalidation
 catch-up result, delivered live, or both. Duplicates are harmless.
 
 The client does its part: after any unexpected loss of a ready stream, it sends **all** of its tokens
-as `fresh` on the next stream.
+as `fresh` on the next stream. Recent tokens are caught up precisely; tokens older than the horizon
+are reported stale and their queries refetch. There is no separate "resync everything" signal.
 
 ### Reusing a stream
 
@@ -158,8 +160,11 @@ with the same tags, so they need no new stream.
 
 A client must not send more than the server's limits. When its tokens do not fit, it keeps the most
 recently watched ones and reports the rest. A `400` or `413` response is not retried until the set
-of tokens changes, because sending the same request again cannot succeed. Recent tokens are caught up precisely; tokens older than the horizon
-are reported stale and their queries refetch. There is no separate "resync everything" signal.
+of tokens changes, because sending the same request again cannot succeed.
+
+A client must also slow down when consecutive streams reject tokens. One rejection is ordinary and
+heals when the query refetches. If the new tokens are rejected as well, the server cannot verify the
+tokens it signs, and reacting at once every time would refetch in a tight loop.
 
 ## Stream events
 

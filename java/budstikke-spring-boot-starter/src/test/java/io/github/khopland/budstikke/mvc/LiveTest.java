@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -80,6 +82,31 @@ class LiveTest {
             assertThat(published).isEmpty();
         });
         assertThat(published).containsExactly(Set.of("list:42", "todo:7"));
+    }
+
+    @Test
+    void invalidateFromAnAfterCommitCallbackIsPublished() {
+        for (boolean earlier : new boolean[] {false, true}) {
+            published.clear();
+            new TransactionTemplate(new FakeTransactionManager()).executeWithoutResult(status -> {
+                if (earlier) live.invalidate("during");
+                // What @TransactionalEventListener does: Spring still reports synchronization as active here.
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCommit() { live.invalidate("after-commit"); }
+                });
+            });
+            assertThat(published).isEqualTo(earlier
+                ? List.of(Set.of("during"), Set.of("after-commit")) : List.of(Set.of("after-commit")));
+        }
+    }
+
+    @Test
+    void aCommitWithAnUnknownOutcomeStillPublishes() {
+        var manager = new FakeTransactionManager();
+        manager.failCommit = true;
+        assertThatThrownBy(() -> new TransactionTemplate(manager).executeWithoutResult(status -> live.invalidate("list:42")))
+            .hasMessageContaining("connection lost");
+        assertThat(published).containsExactly(Set.of("list:42"));
     }
 
     @Test

@@ -8,7 +8,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -24,10 +24,9 @@ public class RedisBudstikkeAutoConfiguration {
     @ConditionalOnMissingBean(LiveBus.class)
     RedisLiveBus redisLiveBus(
             StringRedisTemplate redis,
-            ObjectMapper objectMapper,
             RedisBudstikkeProperties properties,
             ObjectProvider<MeterRegistry> registry) {
-        return new RedisLiveBus(redis, objectMapper, properties.validatedChannel(),
+        return new RedisLiveBus(redis, JsonMapper.shared(), properties.validatedChannel(),
                 properties.getMaxMessageBytes(), new RedisBridgeMetrics(registry.getIfAvailable()));
     }
 }

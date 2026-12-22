@@ -44,7 +44,8 @@ class TodoController {
 - `reads` sets the `Live-Tags` and `Live-Token` response headers. Call it before the body is written
   (anywhere in the handler is fine). Calls accumulate.
 - `invalidate` inside a transaction publishes once, after commit, and nothing on rollback. Outside a
-  transaction it publishes at once. It also sets `Live-Invalidated` so the calling tab refetches
+  transaction it publishes at once. It works from
+  `@TransactionalEventListener` methods too. It also sets `Live-Invalidated` so the calling tab refetches
   without waiting for the stream.
 - The stream endpoint is `POST /budstikke/live`. Protect it like any other authenticated
   endpoint.
@@ -85,8 +86,8 @@ useQuery({
 await liveQueries.fetch(`/api/lists/${id}/todos`, { method: "POST", body });
 ```
 
-Each query watches the token from its latest response. When a query leaves the cache, its token is
-released, and the stream closes when nothing is watched. If your app enforces CSRF tokens on every
+Each observed query watches the token from its latest response. When nothing observes the query any
+more, its token is released, and the stream closes when nothing is watched. If your app enforces CSRF tokens on every
 `POST`, pass them with `createLive({ headers: () => ({ "X-XSRF-TOKEN": token }) })`.
 
 ## Run the examples

@@ -4,7 +4,6 @@ import io.github.khopland.budstikke.InMemoryBus;
 import io.github.khopland.budstikke.LiveBus;
 import io.github.khopland.budstikke.Subscription;
 import io.github.khopland.budstikke.Tags;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,10 +27,11 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Broadcasts invalidated tags to every node over one Redis Pub/Sub channel. Local delivery never
- * depends on Redis; messages a node published itself are ignored when they come back.
+ * depends on Redis; messages a node published itself are ignored when they come back. A thread of its
+ * own sends to Redis, so a slow or unreachable Redis never delays the thread that made the write.
  *
- * <p>Pub/Sub is not durable, so two things are done after a Redis failure. Tags this node failed to
- * send are kept (up to {@value #MAX_UNSENT_TAGS}) and sent once a publish succeeds again; past that
+ * <p>Pub/Sub is not durable, so two things are done after a Redis failure. Tags this node could not
+ * send are kept (up to {@value #MAX_UNSENT_TAGS}) and retried until a publish succeeds; past that
  * limit, a gap message tells every node to treat all of its tags as stale. And every time the channel
  * is (re)subscribed, this node reports a {@linkplain #subscribeGaps gap} for what it may have missed
  * while it was not subscribed.
@@ -39,9 +39,13 @@ import tools.jackson.databind.ObjectMapper;
 public final class RedisLiveBus implements LiveBus, MessageListener, SubscriptionListener, AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(RedisLiveBus.class);
     private static final AtomicLong NEXT_WARNING = new AtomicLong();
-    /** The most tags kept for resending after failed publishes. */
-    static final int MAX_UNSENT_TAGS = 1024;
-    private static final int RESEND_BATCH = 64;
+    /** The most tags waiting to be sent to Redis. */
+    static final int MAX_UNSENT_TAGS = 10_000;
+    /** The most tags per message, which keeps messages well below the default size limit. */
+    private static final int SEND_BATCH = 64;
+    private static final long RETRY_DELAY_MILLIS = 1_000;
+    /** How long closing waits for queued tags to be sent. */
+    private static final long CLOSE_TIMEOUT_MILLIS = 2_000;
 
     /** The connection state, for health checks. */
     public enum State { CONNECTING, UP, DEGRADED, CLOSED }
@@ -59,6 +63,7 @@ public final class RedisLiveBus implements LiveBus, MessageListener, Subscriptio
     private final Object unsentLock = new Object();
     private final LinkedHashSet<String> unsent = new LinkedHashSet<>();
     private boolean unsentOverflowed;
+    private final Thread sender;
     private volatile State state = State.CONNECTING;
 
     public RedisLiveBus(StringRedisTemplate redis, ObjectMapper json, String channel) {
@@ -83,6 +88,7 @@ public final class RedisLiveBus implements LiveBus, MessageListener, Subscriptio
         } catch (RuntimeException failure) {
             failed(failure); // The container keeps retrying its subscription.
         }
+        this.sender = Thread.ofPlatform().daemon().name("budstikke-redis-sender").start(this::sendLoop);
     }
 
     public State state() { return state; }
@@ -92,9 +98,10 @@ public final class RedisLiveBus implements LiveBus, MessageListener, Subscriptio
         ensureOpen();
         if (tags.isEmpty()) return;
         local.publish(tags);
-        // Best effort: local delivery already happened. What failed to reach Redis is sent later.
-        if (send(new Envelope(nodeId, List.copyOf(tags), false))) resendUnsent();
-        else remember(tags);
+        synchronized (unsentLock) {
+            enqueue(tags);
+            unsentLock.notifyAll();
+        }
     }
 
     @Override
@@ -130,7 +137,6 @@ public final class RedisLiveBus implements LiveBus, MessageListener, Subscriptio
                 local.publish(Set.copyOf(envelope.tags()));
                 metrics.delivered();
             }
-            resendUnsent();
         } catch (RuntimeException failure) {
             failed(failure);
         }
@@ -144,7 +150,7 @@ public final class RedisLiveBus implements LiveBus, MessageListener, Subscriptio
     @Override public void onChannelSubscribed(byte[] channel, long count) {
         setState(State.UP);
         reportGap("subscribed to Redis channel");
-        resendUnsent();
+        synchronized (unsentLock) { unsentLock.notifyAll(); } // Redis is back: do not wait out the retry delay.
     }
 
     @Override public void onChannelUnsubscribed(byte[] channel, long count) {
@@ -154,13 +160,24 @@ public final class RedisLiveBus implements LiveBus, MessageListener, Subscriptio
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)) {
+            synchronized (unsentLock) { unsentLock.notifyAll(); }
+            try {
+                sender.join(CLOSE_TIMEOUT_MILLIS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            sender.interrupt();
             listener.stop();
             try { listener.destroy(); } catch (Exception ignored) { }
             setState(State.CLOSED);
         }
     }
 
-    private void setState(State value) { state = value; metrics.state(value); }
+    private void setState(State value) {
+        if (closed.get() && value != State.CLOSED) return;
+        state = value;
+        metrics.state(value);
+    }
 
     private boolean send(Envelope envelope) {
         try {
@@ -173,39 +190,44 @@ public final class RedisLiveBus implements LiveBus, MessageListener, Subscriptio
         }
     }
 
-    private void remember(Collection<String> tags) {
-        synchronized (unsentLock) {
-            for (var tag : tags) {
-                if (unsent.size() >= MAX_UNSENT_TAGS && !unsent.contains(tag)) {
-                    unsentOverflowed = true;
-                    unsent.clear(); // Every node will be told to treat everything as stale instead.
-                    return;
-                }
-                if (!unsentOverflowed) unsent.add(tag);
-            }
+    /** Queues tags for the sender thread. Must hold {@link #unsentLock}. */
+    private void enqueue(Collection<String> tags) {
+        if (unsentOverflowed) return; // The gap message still to be sent covers these too.
+        unsent.addAll(tags);
+        if (unsent.size() > MAX_UNSENT_TAGS) {
+            unsentOverflowed = true;
+            unsent.clear();
         }
     }
 
-    private void resendUnsent() {
-        List<String> tags;
-        boolean overflowed;
-        synchronized (unsentLock) {
-            if (unsent.isEmpty() && !unsentOverflowed) return;
-            tags = new ArrayList<>(unsent);
-            overflowed = unsentOverflowed;
-            unsent.clear();
-            unsentOverflowed = false;
-        }
-        if (overflowed) {
-            if (!send(new Envelope(nodeId, List.of(), true))) synchronized (unsentLock) { unsentOverflowed = true; }
-            return;
-        }
-        for (int from = 0; from < tags.size(); from += RESEND_BATCH) {
-            var batch = tags.subList(from, Math.min(tags.size(), from + RESEND_BATCH));
-            if (!send(new Envelope(nodeId, List.copyOf(batch), false))) {
-                remember(tags.subList(from, tags.size()));
-                return;
+    /** Sends what is queued, one batch at a time, until the bus closes. Runs on its own thread. */
+    private void sendLoop() {
+        try {
+            while (true) {
+                List<String> batch;
+                boolean gap;
+                synchronized (unsentLock) {
+                    while (unsent.isEmpty() && !unsentOverflowed) {
+                        if (closed.get()) return;
+                        unsentLock.wait();
+                    }
+                    gap = unsentOverflowed;
+                    unsentOverflowed = false;
+                    batch = unsent.stream().limit(SEND_BATCH).toList();
+                    batch.forEach(unsent::remove);
+                }
+                if (send(new Envelope(nodeId, batch, gap))) continue;
+                synchronized (unsentLock) {
+                    if (gap) {
+                        unsentOverflowed = true;
+                        unsent.clear();
+                    } else enqueue(batch);
+                    if (closed.get()) return;
+                    unsentLock.wait(RETRY_DELAY_MILLIS);
+                }
             }
+        } catch (InterruptedException closing) {
+            Thread.currentThread().interrupt();
         }
     }
 

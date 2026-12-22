@@ -42,8 +42,9 @@ The bus is not durable, so it makes up for outages in two ways:
   [gap](protocol-v2.md#delivery-between-nodes). Every stream on that node is told that all of its
   tags are stale, and those queries refetch once. Expect a burst of refetches on that node when Redis
   comes back.
-- **Outbound.** Invalidations a node fails to publish are kept (up to 1024 tags) and sent when a
-  publish succeeds again. Past that limit, the node sends a gap message instead, and every node
+- **Outbound.** A background thread sends to Redis, so an outage never delays the request that made
+  the write. Invalidations it cannot send are kept (up to 10,000 tags) and retried every second and
+  on reconnect; on shutdown the node spends up to two seconds sending what is left. Past the limit, the node sends a gap message instead, and every node
   refetches everything once.
 
 Local writes always reach local streams. Alert on the Redis state and failures. HTTP stays
@@ -74,7 +75,7 @@ Registered when the application has a `MeterRegistry`; names are experimental.
 | `budstikke.invalidations.delivered` | Counter | `invalidate` events written to streams. |
 | `budstikke.tokens.rejected` | Counter | Invalid tokens presented on subscribe. A sudden rise usually means a secret mismatch between nodes. |
 | `budstikke.redis.state` | Gauge | 0 connecting, 1 up, 2 degraded, 3 closed. |
-| `budstikke.redis.events.published` / `.delivered` | Counters | Redis publishes, and messages received from other nodes. |
+| `budstikke.redis.events.published` / `.delivered` | Counters | Redis messages sent (one may combine several invalidations, at most 64 tags), and messages received from other nodes. |
 | `budstikke.redis.failures` | Counter | Redis publish, subscription or inbound-message failures. |
 | `budstikke.redis.gaps` | Counter | Gaps reported: resubscriptions, and gap messages from other nodes. |
 
@@ -82,7 +83,7 @@ Registered when the application has a `MeterRegistry`; names are experimental.
 
 | Signal | Response |
 | --- | --- |
-| `tokens.rejected` rises steadily | Check that every node has the same `secret`. Clients refetch rejected queries, so this shows up as extra load, not stale data. |
+| `tokens.rejected` rises steadily | Check that every node has the same `secret`, and that the stream endpoint sees the same authenticated user as the query endpoints. Clients refetch rejected queries, backing off up to 15 seconds, so this shows up as extra load and slower updates. |
 | Active streams near `max-connections` | Check traffic and tab counts; scale out rather than removing the cap. |
 | Redis state not up | Restore Redis. Data stays correct over HTTP; cross-node freshness resumes on recovery. |
 | `streams.dropped` rises | Look for slow clients or proxies that buffer the stream. |

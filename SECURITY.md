@@ -36,5 +36,10 @@ issued in the response of a query that subject was allowed to run.
 - Keep the connection and request limits. Use normal controls for the rest: TLS, log redaction, and
   least-privilege Redis credentials and network access.
 
+A stream checks its subject only when it opens. After a logout or a revoked permission it can keep
+reporting tag names until it closes, at the latest after `budstikke.connection-timeout` (30 minutes by
+default); call `live.close()` in the browser on logout. Data is never at risk, because every refetch
+goes through the query endpoint's own authorization.
+
 An invalidation reveals only that a tag the subscriber already knew about may have changed. See
 [tag design](docs/tags.md) and the [protocol](docs/protocol-v2.md).
