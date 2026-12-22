@@ -61,6 +61,11 @@ Size `max-connections` above the number of open tabs you expect per node:
   heartbeat intervals later, and the stream counts until then. A node that has to refuse a stream
   checks all of its streams at once, so a mass reconnect recovers in a second or two.
 
+- **Budget heap.** Each open stream held about 110 KB of heap on Tomcat in the load test, so 1,000
+  streams need about 110 MB and 3,000 about 330 MB on top of the application. Leave room for a mass
+  reconnect as well: a node that raised its limit to 3,000 streams ran out of memory during one with
+  a 384 MB heap, and handled it with 768 MB.
+
 The [load test](../loadtest/README.md) runs two nodes, Redis and nginx, and checks that no tab is left
 stale. Run it on your own hardware for numbers that mean something there.
 
