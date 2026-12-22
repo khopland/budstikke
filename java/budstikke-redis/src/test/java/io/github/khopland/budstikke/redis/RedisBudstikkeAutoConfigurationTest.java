@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -90,6 +91,20 @@ class RedisBudstikkeAutoConfigurationTest {
                     bus.onMessage(message(mapper.writeValueAsBytes(new RedisLiveBus.Envelope("other", List.of("orders"), false))), null);
                     assertThat(received).containsExactly(Set.of("orders"));
                     assertThat(bus.state()).isEqualTo(RedisLiveBus.State.UP);
+                });
+    }
+
+    @Test
+    void reportsHealth() {
+        runner.withConfiguration(AutoConfigurations.of(RedisBudstikkeHealthAutoConfiguration.class))
+                .withUserConfiguration(RedisTemplateDependency.class)
+                .withPropertyValues("budstikke.provider=redis")
+                .run(context -> {
+                    var health = context.getBean("budstikkeHealthIndicator", HealthIndicator.class);
+                    context.getBean(RedisLiveBus.class).onChannelSubscribed(new byte[0], 1);
+                    assertThat(health.health().getStatus().getCode()).isEqualTo("UP");
+                    context.getBean(RedisLiveBus.class).onChannelUnsubscribed(new byte[0], 0);
+                    assertThat(health.health().getStatus().getCode()).isEqualTo("DEGRADED");
                 });
     }
 
