@@ -88,8 +88,8 @@ jobs:
         with:
           node-version: '22.18.0'
       - run: corepack enable
-      # The mirror can lack our own previous release for hours, and the API comparison then fails for
-      # want of a baseline. CI already ran it on this commit, against Maven Central itself.
+      # The API comparison needs our own previous release, which the mirror can lack for hours. CI already
+      # ran it on this commit, so a release does not depend on it.
       - name: Use the Maven Central mirror, without the API comparison
         run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml -Djapicmp.skip=true" >> "$GITHUB_ENV"
       - name: Set the version

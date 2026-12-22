@@ -27,6 +27,8 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
           cache-dependency-path: '**/pom.xml'
+      - name: Download from Google's Maven Central mirror first
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
       - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples
 
   typescript:
@@ -77,6 +79,8 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
         working-directory: js
+      - name: Download from Google's Maven Central mirror first
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
       - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml install -DskipTests
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
         working-directory: js

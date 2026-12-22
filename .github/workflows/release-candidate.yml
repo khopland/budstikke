@@ -26,6 +26,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: js/pnpm-lock.yaml
       - run: corepack enable
+      - name: Download from Google's Maven Central mirror first
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
       - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pwith-examples,central-release clean install -Dgpg.skip=true
       - run: pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test
         working-directory: js

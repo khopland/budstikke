@@ -1,17 +1,32 @@
 <!--
-  Routes Maven Central downloads in the release workflow through Google's mirror, because Maven
-  Central rate limits (HTTP 429) the shared GitHub Actions runners. Passed as global settings (-gs),
-  so the credentials actions/setup-java writes to ~/.m2/settings.xml still apply.
+  Downloads from Google's mirror of Maven Central first, because Maven Central rate limits (HTTP 429)
+  the shared GitHub Actions runners. What the mirror does not have yet, such as our own latest release,
+  still comes from Maven Central. Passed as global settings (-gs), so the credentials
+  actions/setup-java writes to ~/.m2/settings.xml still apply.
 -->
 <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
-  <mirrors>
-    <mirror>
+  <profiles>
+    <profile>
       <id>google-maven-central</id>
-      <name>Google Maven Central mirror</name>
-      <url>https://maven-central.storage-download.googleapis.com/maven2</url>
-      <mirrorOf>central</mirrorOf>
-    </mirror>
-  </mirrors>
+      <repositories>
+        <repository>
+          <id>google-maven-central</id>
+          <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository>
+          <id>google-maven-central</id>
+          <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+          <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>google-maven-central</activeProfile>
+  </activeProfiles>
 </settings>

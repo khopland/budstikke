@@ -26,6 +26,8 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: '**/pom.xml'
+      - name: Download from Google's Maven Central mirror first
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
       - name: Write the SBOM of every published Java module
         run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml -Pcentral-release package -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
       - name: Scan the SBOMs and the pnpm lockfile against OSV
