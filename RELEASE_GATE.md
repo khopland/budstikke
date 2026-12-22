@@ -39,7 +39,7 @@ quickstart documentation.
 | Dependency and code scanning | `Security` workflow | No known vulnerability in the published modules or the pnpm lockfile. CodeQL reports no open high or critical alert. |
 | Candidate artifacts | `Release candidate dry run` workflow | Upload one commit-addressed file-based Maven repository, the npm tarballs verified by the package checks, their SBOMs and `SHA256SUMS`. |
 | Clean consumer | Build a standalone application with a fresh Maven cache and npm install state | Resolve only the staged repository/tarballs; never workspace modules or a developer cache. |
-| Version match | Tagged `Release` workflow | Tag, Maven modules, and both npm packages use the same non-development version. |
+| Version match | `Release` workflow | The tag sets the version of every Maven module and both npm packages. |
 
 ## Candidate procedure
 
@@ -53,12 +53,9 @@ quickstart documentation.
    outage/recovery, slow clients, and complete disposal.
 5. Resolve every blocker above without changing the candidate commit. A public-contract or runtime
    change creates a new candidate and restarts the evidence window.
-6. Before the first release under the Budstikke name, publish both npm packages once by hand and
-   configure trusted publishing for them. npm accepts trusted publishing only for packages that
-   already exist, so without this the tag would reach Maven Central and then fail on npm.
-7. Tag the approved unchanged commit, publish both registries, verify their contents from fresh
-   consumers, and create the GitHub Release. Do not call the release complete after only one
-   registry succeeds.
+6. Release the approved unchanged commit as described in [`RELEASING.md`](RELEASING.md), then verify
+   both registries from fresh consumers. Do not call the release complete after only one registry
+   succeeds.
 
 ## Candidate evidence
 
