@@ -30,6 +30,7 @@ Maven Central. Publishing the GitHub release is the only approval.
    ```
 
    Set the version in both `js/packages/*/package.json` files to match, for example `0.5.0-dev.0`.
+   In `java/pom.xml`, point `api.baseline.version` at the release so API changes are checked against it.
 
 ## Trying a release first
 
