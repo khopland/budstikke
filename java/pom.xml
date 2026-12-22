@@ -4,7 +4,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.khopland.budstikke</groupId>
     <artifactId>budstikke</artifactId>
-    <version>0.4.0-SNAPSHOT</version>
+    <version>0.5.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Budstikke</name>
     <description>Live HTTP queries for Spring MVC and TanStack Query over Server-Sent Events.</description>
@@ -22,7 +22,7 @@
         <maven.compiler.release>${java.version}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-boot.version>4.2.1</spring-boot.version>
-        <api.baseline.version>0.3.0</api.baseline.version>
+        <api.baseline.version>0.4.0</api.baseline.version>
     </properties>
 
     <licenses>
@@ -111,9 +111,8 @@
                         <packagingSupporteds>
                             <packagingSupported>jar</packagingSupported>
                         </packagingSupporteds>
-                        <!-- Add postgres once the baseline is 0.4.0, its first release. -->
                         <includeModules>
-                            <includeModule>budstikke-(core|spring-boot-starter|redis)</includeModule>
+                            <includeModule>budstikke-(core|spring-boot-starter|redis|postgres)</includeModule>
                         </includeModules>
                     </parameter>
                 </configuration>

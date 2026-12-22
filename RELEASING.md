@@ -8,13 +8,13 @@ Maven Central. Publishing the GitHub release is the only approval.
 ## A release
 
 1. **Update the changelog** in a pull request: move what is under `## Unreleased` in
-   [`CHANGELOG.md`](CHANGELOG.md) to a section such as `## 0.4.0 - 2027-01-15`, and update the links
+   [`CHANGELOG.md`](CHANGELOG.md) to a section such as `## 0.5.0 - 2027-01-15`, and update the links
    at the bottom and the version in [`docs/quickstart.md`](docs/quickstart.md).
 2. **Publish a GitHub release** on `main` with the tag `v<version>` and the changelog section as its
    notes. Use the *Releases* page, or:
 
    ```bash
-   VERSION=0.4.0
+   VERSION=0.5.0
    git fetch origin main
    git show origin/main:CHANGELOG.md | awk -v v="$VERSION" '/^## /{p=($2==v);next} p' |
      sed "s#](docs/#](https://github.com/khopland/budstikke/blob/v$VERSION/docs/#g" |
@@ -26,16 +26,15 @@ Maven Central. Publishing the GitHub release is the only approval.
 
    ```bash
    ./mvnw -f java/pom.xml -Pwith-examples org.codehaus.mojo:versions-maven-plugin:2.19.1:set \
-     -DnewVersion=0.5.0-SNAPSHOT -DprocessAllModules -DgenerateBackupPoms=false
+     -DnewVersion=0.6.0-SNAPSHOT -DprocessAllModules -DgenerateBackupPoms=false
    ```
 
-   Set the version in both `js/packages/*/package.json` files to match, for example `0.5.0-dev.0`.
+   Set the version in both `js/packages/*/package.json` files to match, for example `0.6.0-dev.0`.
    In `java/pom.xml`, point `api.baseline.version` at the release so API changes are checked against it.
-   After 0.4.0, also add `postgres` to `includeModule` there: it has no earlier release to compare with.
 
 ## Trying a release first
 
-A tag with a suffix, such as `v0.4.0-rc.1`, needs no changelog section. It publishes to npm under the
+A tag with a suffix, such as `v0.5.0-rc.1`, needs no changelog section. It publishes to npm under the
 `next` tag, which tests trusted publishing, and signs the Java modules without uploading them. Add
 `--prerelease` to the command above and write the notes by hand.
 

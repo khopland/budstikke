@@ -26,6 +26,8 @@ jobs:
           server-id: github
           server-username: GITHUB_ACTOR
           server-password: GITHUB_TOKEN
+      - name: Download from Google's Maven Central mirror first
+        run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
       - name: Set Maven snapshot version
         run: |
           VERSION="$(./mvnw -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)"
