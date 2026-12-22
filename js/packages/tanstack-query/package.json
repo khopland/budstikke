@@ -1,6 +1,6 @@
 {
   "name": "@khopland/budstikke-tanstack",
-  "version": "0.3.0-dev.0",
+  "version": "0.3.0",
   "description": "Live HTTP queries for TanStack Query, refetched when the server invalidates the tags they read.",
   "keywords": [
     "tanstack-query",

@@ -11,10 +11,6 @@ Use GitHub's private **Security → Report a vulnerability** flow. Do not open a
 containing exploit details, credentials, personal data, or secrets. Include affected versions or
 commits, impact, reproduction steps, and any suggested mitigation.
 
-The source repository is currently private, so this reporting route is available only to existing
-collaborators. Public repository access and a public-consumer reporting route are release blockers
-for v1; do not describe v1 as supported until both are available.
-
 ## Deployment contract
 
 The host application owns authentication. Subscriptions need no separate authorization: a stream
