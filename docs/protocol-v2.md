@@ -95,7 +95,7 @@ Accept: text/event-stream
 
 - `fresh` holds tokens no stream has covered yet: the server must catch them up (see below).
 - `covered` holds tokens the client is moving from a stream that is still open and ready. The client
-  promises that stream stays open until this one is ready, so no catch-up is needed.
+  promises that stream stays open until this one is ready, so only the last moments need catch-up.
 - At least one token is required. Limits (configurable): 256 tokens per request, 64 tags per token,
   1024 distinct tags per stream.
 - The request uses a JSON body, so a cross-site page cannot send it without a CORS preflight.
@@ -109,7 +109,7 @@ Responses:
 | `200 text/event-stream` | The stream opened. |
 | `400` | The body is malformed, has no tokens, or exceeds a limit. |
 | `413` | The body is larger than the server accepts. |
-| `503` | The node has reached its connection limit. |
+| `503` | The node has reached its connection limit or is shutting down. |
 
 Invalid tokens never fail the request. Their tags are reported as invalidated so the client
 refetches the queries that hold them, which gives it fresh tokens. A token can turn invalid for
@@ -131,8 +131,12 @@ When a stream opens, the server:
 3. For each valid `fresh` token, with `since = readAt − clockSkew` (`clockSkew` is 2 seconds by
    default): if `since` is before the horizon, every tag of the token is stale; otherwise each tag
    invalidated after `since` is stale.
-4. Treats every tag of every invalid token as stale.
-5. Sends one `invalidate` event with all stale tags, if there are any.
+4. For the tags of valid `covered` tokens, treats those invalidated within the **handover window** as
+   stale (2 seconds plus the coalescing window), or all of them if the window starts before the
+   horizon. The client closes the old stream as soon as it sees `ready`, and an invalidation may
+   still be waiting there to be coalesced or written.
+5. Treats every tag of every invalid token as stale.
+6. Sends one `invalidate` event with all stale tags, if there are any.
 
 Because live delivery is registered before catch-up is computed, an invalidation is either in the
 catch-up result, delivered live, or both. Duplicates are harmless.

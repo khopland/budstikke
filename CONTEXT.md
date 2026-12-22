@@ -16,7 +16,10 @@ _Avoid_: Subscription key, ticket
 A token no ready stream has covered yet. The server catches it up from its read time.
 
 **Covered token**:
-A token moved from a stream that stays ready until its replacement is. It needs no catch-up.
+A token moved from a stream that stays ready until its replacement is. Only the handover window is caught up.
+
+**Handover window**:
+The last moments before a stream opens, whose invalidations its predecessor may never deliver.
 
 **Catch-up**:
 Reporting, when a stream opens, the invalidations its fresh tokens missed since their read time, or all their tags when the node cannot know.

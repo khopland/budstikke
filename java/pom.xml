@@ -146,6 +146,7 @@
             <modules>
                 <module>../examples/simple-mvc-in-memory/backend</module>
                 <module>../examples/redis/backend</module>
+                <module>../loadtest</module>
             </modules>
         </profile>
         <profile>

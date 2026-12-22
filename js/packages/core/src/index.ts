@@ -107,7 +107,7 @@ function splitTags(value: string | null): string[] {
 interface Entry {
   refs: number;
   readonly tags: readonly string[];
-  /** Covered by the active, ready stream: moving it to a new stream needs no catch-up. */
+  /** Covered by the active, ready stream: the server catches up only the last moments when it moves. */
   covered: boolean;
 }
 

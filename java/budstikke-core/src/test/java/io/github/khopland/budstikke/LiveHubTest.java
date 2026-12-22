@@ -18,6 +18,9 @@ class LiveHubTest {
     final InMemoryBus bus = new InMemoryBus();
     final LiveHub hub = LiveHub.builder(bus, TagTokensTest.SECRET).clock(clock).build();
 
+    /** Long enough that the handover window does not reach back past the start of the node. */
+    @org.junit.jupiter.api.BeforeEach void hasRunForAWhile() { clock.advance(Duration.ofSeconds(10)); }
+
     @Test
     void deliversLiveInvalidationsForSubscribedTagsOnly() {
         var token = hub.token(Set.of("list:42"), "alice", clock.instant());
@@ -52,16 +55,18 @@ class LiveHubTest {
     }
 
     @Test
-    void coveredTokensAreNotCaughtUp() {
-        var readAt = clock.instant();
+    void coveredTokensAreCaughtUpOnlyOnWhatTheOldStreamMayStillHold() {
+        var token = hub.token(Set.of("list:42", "list:43"), "alice", clock.instant());
+        clock.advance(Duration.ofSeconds(5));
+        hub.publish(Set.of("list:42")); // the old stream delivered this long ago
+        clock.advance(Duration.ofSeconds(3));
+        hub.publish(Set.of("list:43")); // may still be waiting there when the client closes it
         clock.advance(Duration.ofMillis(5));
-        hub.publish(Set.of("list:42"));
-        var token = hub.token(Set.of("list:42"), "alice", readAt);
 
         var sink = new RecordingSink();
         hub.open(List.of(token), List.of(), "alice", sink);
 
-        assertThat(sink.events).containsExactly("ready:0");
+        assertThat(sink.events).containsExactly("ready:0", "list:43");
     }
 
     @Test
@@ -178,8 +183,9 @@ class LiveHubTest {
 
     @Test
     void openingWhileTheLastStreamOfATagClosesNeverLosesTheRegistration() throws Exception {
-        var token = hub.token(Set.of("a"), "alice", clock.instant());
         for (int round = 0; round < 20_000; round++) {
+            clock.advance(Duration.ofSeconds(3)); // so the previous round's write is not caught up
+            var token = hub.token(Set.of("a"), "alice", clock.instant());
             var leaving = hub.open(List.of(token), List.of(), "alice", new RecordingSink());
             var sink = new RecordingSink();
             var barrier = new java.util.concurrent.CyclicBarrier(2);

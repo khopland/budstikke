@@ -49,6 +49,7 @@ public class BudstikkeAutoConfiguration {
             .tokenTtl(properties.getTokenTtl())
             .catchUpWindow(properties.getCatchUpWindow())
             .clockSkew(properties.getClockSkew())
+            .handoverWindow(properties.getCoalesceWindow().plusSeconds(2))
             .maxTokensPerStream(properties.getMaxTokensPerStream())
             .maxTagsPerToken(properties.getMaxTagsPerToken())
             .maxTagsPerStream(properties.getMaxTagsPerStream())

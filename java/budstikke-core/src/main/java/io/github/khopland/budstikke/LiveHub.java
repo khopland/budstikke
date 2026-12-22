@@ -29,6 +29,7 @@ public final class LiveHub implements AutoCloseable {
     private final TagTokens tokens;
     private final Clock clock;
     private final Duration clockSkew;
+    private final Duration handoverWindow;
     private final int maxTokensPerStream;
     private final int maxTagsPerStream;
     private final RecentInvalidations recent;
@@ -41,6 +42,7 @@ public final class LiveHub implements AutoCloseable {
         this.bus = builder.bus;
         this.clock = builder.clock;
         this.clockSkew = builder.clockSkew;
+        this.handoverWindow = builder.handoverWindow;
         this.maxTokensPerStream = builder.maxTokensPerStream;
         this.maxTagsPerStream = builder.maxTagsPerStream;
         this.tokens = new TagTokens(builder.secret, builder.tokenTtl, builder.maxTagsPerToken);
@@ -69,7 +71,8 @@ public final class LiveHub implements AutoCloseable {
      * Opens a stream. Calls {@link LiveSink#ready(int)} first, then delivers catch-up and live
      * invalidations until the returned subscription is closed.
      *
-     * @param covered tokens the client is moving from a stream that stays ready until this one is
+     * @param covered tokens the client is moving from a stream that stays ready until this one is;
+     *     only what that stream may not have delivered yet is caught up
      * @param fresh tokens no stream has covered yet; these are caught up
      * @throws IllegalArgumentException when there are no tokens or a limit is exceeded
      */
@@ -85,6 +88,7 @@ public final class LiveHub implements AutoCloseable {
         var tags = new HashSet<String>();
         var stale = new HashSet<String>();
         var catchUp = new HashMap<Set<String>, Instant>();
+        var coveredTags = new HashSet<String>();
         int rejected = 0;
         for (int index = 0; index < count; index++) {
             boolean isFresh = index >= covered.size();
@@ -96,7 +100,8 @@ public final class LiveHub implements AutoCloseable {
                 continue;
             }
             tags.addAll(verified.get().tags());
-            if (isFresh) catchUp.merge(verified.get().tags(), verified.get().readAt(), (a, b) -> a.isBefore(b) ? a : b);
+            if (isFresh) catchUp.merge(verified.get().tags(), verified.get().readAt().minus(clockSkew), (a, b) -> a.isBefore(b) ? a : b);
+            else coveredTags.addAll(verified.get().tags());
         }
         if (tags.size() > maxTagsPerStream)
             throw new IllegalArgumentException("At most " + maxTagsPerStream + " tags are allowed per stream");
@@ -113,9 +118,11 @@ public final class LiveHub implements AutoCloseable {
         }
 
         // Registered before catch-up: every invalidation is caught up, delivered live, or both.
+        // The client closes the old stream once this one is ready, along with any invalidation still
+        // waiting there to be coalesced or written, so the last moments are caught up here.
+        if (!coveredTags.isEmpty()) catchUp.merge(coveredTags, now.minus(handoverWindow), (a, b) -> a.isBefore(b) ? a : b);
         for (var entry : catchUp.entrySet()) {
-            var since = entry.getValue().minus(clockSkew);
-            recent.invalidatedSince(entry.getKey(), since, clock.instant())
+            recent.invalidatedSince(entry.getKey(), entry.getValue(), clock.instant())
                 .ifPresentOrElse(stale::addAll, () -> stale.addAll(entry.getKey()));
         }
         if (!stale.isEmpty()) stream.deliver(Set.copyOf(stale));
@@ -225,6 +232,7 @@ public final class LiveHub implements AutoCloseable {
         private Duration tokenTtl = Duration.ofHours(12);
         private Duration catchUpWindow = Duration.ofSeconds(60);
         private Duration clockSkew = Duration.ofSeconds(2);
+        private Duration handoverWindow = Duration.ofSeconds(2);
         private int maxTokensPerStream = 256;
         private int maxTagsPerToken = 64;
         private int maxTagsPerStream = 1024;
@@ -243,6 +251,11 @@ public final class LiveHub implements AutoCloseable {
             clockSkew = value;
             return this;
         }
+        /**
+         * How far back covered tokens are caught up: longer than a {@link LiveSink} takes to get an
+         * invalidation to the client.
+         */
+        public Builder handoverWindow(Duration value) { handoverWindow = positive(value, "handoverWindow"); return this; }
         public Builder maxTokensPerStream(int value) { maxTokensPerStream = positive(value, "maxTokensPerStream"); return this; }
         public Builder maxTagsPerToken(int value) { maxTagsPerToken = positive(value, "maxTagsPerToken"); return this; }
         public Builder maxTagsPerStream(int value) { maxTagsPerStream = positive(value, "maxTagsPerStream"); return this; }
