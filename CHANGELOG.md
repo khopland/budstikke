@@ -4,12 +4,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-22
+
+Several nodes can now share invalidations through Postgres instead of Redis. Upgrading from 0.3.0
+needs no code changes, and the npm packages are the same apart from their version.
+
 ### Added
 
 - `budstikke-postgres`: carries invalidations between nodes over Postgres `LISTEN`/`NOTIFY`, so
   applications that already have Postgres need no Redis. Select it with `budstikke.provider: postgres`.
 - A `budstikke` health component for the Redis and Postgres buses, when Spring Boot's health support is
-  present. A bus that is not up shows as `DEGRADED` and does not change the overall status.
+  present. A bus that is not up shows as `DEGRADED` and does not change the overall status. See
+  [operations](docs/operations.md#health).
 
 ### Documentation
 
@@ -104,6 +110,7 @@ both the backend and the frontend: see the
 
 - Redis transport changed from Streams to non-durable Pub/Sub.
 
-[Unreleased]: https://github.com/khopland/budstikke/compare/v0.3.0...main
+[Unreleased]: https://github.com/khopland/budstikke/compare/v0.4.0...main
+[0.4.0]: https://github.com/khopland/budstikke/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/khopland/budstikke/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/khopland/budstikke/compare/v0.1.2...v0.2.0

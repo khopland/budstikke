@@ -12,7 +12,7 @@ than one node):
 <dependency>
   <groupId>io.github.khopland.budstikke</groupId>
   <artifactId>budstikke-spring-boot-starter</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
 </dependency>
 ```
 
