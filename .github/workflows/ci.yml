@@ -29,6 +29,36 @@ jobs:
           cache-dependency-path: '**/pom.xml'
       - name: Download from Google's Maven Central mirror first
         run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
+      # The jars the API comparison needs. They have a cache of their own because the one from setup-java
+      # is shared with jobs that never download them, and a cache is never updated once saved.
+      - name: Read the API baseline version
+        id: baseline
+        run: |
+          version="$(sed -n 's:.*<api.baseline.version>\(.*\)</api.baseline.version>.*:\1:p' java/pom.xml)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: baseline-cache
+        with:
+          path: ~/.m2/repository/io/github/khopland/budstikke/*/${{ steps.baseline.outputs.version }}
+          key: api-baseline-${{ steps.baseline.outputs.version }}
+      # Waits out rate limits, and fails here if a jar is missing: the comparison itself would pass
+      # without comparing anything, or report an incompatibility that does not exist.
+      - name: Download the API baseline
+        if: steps.baseline-cache.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.baseline.outputs.version }}
+        run: |
+          for module in budstikke-core budstikke-spring-boot-starter budstikke-redis budstikke-postgres; do
+            jar="io/github/khopland/budstikke/$module/$VERSION/$module-$VERSION.jar"
+            curl --fail --silent --show-error --location --retry 10 --retry-max-time 600 --create-dirs \
+              --output "$HOME/.m2/repository/$jar" "https://repo.maven.apache.org/maven2/$jar"
+          done
+      - uses: actions/cache/save@v6
+        if: steps.baseline-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository/io/github/khopland/budstikke/*/${{ steps.baseline.outputs.version }}
+          key: api-baseline-${{ steps.baseline.outputs.version }}
       - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml verify -Pwith-examples
 
   typescript:
@@ -81,7 +111,8 @@ jobs:
         working-directory: js
       - name: Download from Google's Maven Central mirror first
         run: echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/maven-settings.xml" >> "$GITHUB_ENV"
-      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml install -DskipTests
+      # The Java jobs compare the API.
+      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml install -DskipTests -Djapicmp.skip=true
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
         working-directory: js
       - run: pnpm test:browser
