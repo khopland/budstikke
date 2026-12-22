@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: budstikke-loadtest
+  main:
+    banner-mode: "off"
+
+budstikke:
+  provider: ${PROVIDER:memory}
+  secret: loadtest-only-secret-0123456789abcdef
+  max-connections: ${MAX_CONNECTIONS:1000}
+
+logging:
+  level:
+    root: warn

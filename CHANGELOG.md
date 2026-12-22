@@ -50,6 +50,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tokens too long to verify are refused when signed.
 - The protocol and Redis JSON no longer depend on the application's Jackson configuration.
 - CI also covers JDK 25 and WebKit.
+- A load test in `loadtest/` that fails when any simulated tab misses a write.
+- Fixed a lost invalidation when a tab moved to a new stream while the old one still held a write in
+  its coalescing window. Covered tokens are now caught up for the last moments (`LiveHub`
+  `handoverWindow`).
+- A node at `max-connections` checks its streams when it refuses one, so clients can return within
+  seconds of a proxy restart instead of up to two heartbeat intervals later.
+- Open streams no longer hold up Spring Boot's graceful shutdown until it times out.
 
 ### Earlier unreleased changes
 

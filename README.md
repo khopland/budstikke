@@ -57,6 +57,7 @@ that lands between a query's read and its subscription is caught up, not lost.
 - `java/budstikke-redis`: Redis Pub/Sub bus for multi-node deployments
 - `js/packages/core`: framework-free browser client (`createLive`)
 - `js/packages/tanstack-query`: TanStack Query adapter (`createLiveQueries`)
+- `loadtest`: self-checking load test, for Docker or Kubernetes
 - `examples/simple-mvc-in-memory`: single-node Spring MVC + React example
 - `examples/redis`: Redis-backed, two-node Spring MVC + React example
 
