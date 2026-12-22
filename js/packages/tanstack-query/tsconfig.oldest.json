@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@tanstack/query-core": ["./node_modules/query-core-oldest/build/modern/index.d.ts"] }
+  }
+}

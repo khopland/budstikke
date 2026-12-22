@@ -36,7 +36,8 @@ quickstart documentation.
 | JavaScript API and packages | From `js`: `corepack pnpm build && corepack pnpm check:api && corepack pnpm typecheck && corepack pnpm test && corepack pnpm check:packages` | Pass, including publint, ATTW, clean Node import, and Vite bundling from tarballs. |
 | Documentation | From `js`: `corepack pnpm check:docs` | Every repository-local Markdown path resolves. |
 | Browser integration | `Browser integration (Chromium, Firefox and WebKit)` CI job | All three browsers connect to the real MVC endpoint and observe invalidation-driven refetch. |
-| Candidate artifacts | `Release candidate dry run` workflow | Upload one commit-addressed file-based Maven repository and the npm tarballs verified by the package checks. |
+| Dependency and code scanning | `Security` workflow | No known vulnerability in the published modules or the pnpm lockfile. CodeQL runs once the repository is public. |
+| Candidate artifacts | `Release candidate dry run` workflow | Upload one commit-addressed file-based Maven repository, the npm tarballs verified by the package checks, their SBOMs and `SHA256SUMS`. |
 | Clean consumer | Build a standalone application with a fresh Maven cache and npm install state | Resolve only the staged repository/tarballs; never workspace modules or a developer cache. |
 | Version match | Tagged `Release` workflow | Tag, Maven modules, and both npm packages use the same non-development version. |
 
@@ -52,7 +53,10 @@ quickstart documentation.
    outage/recovery, slow clients, and complete disposal.
 5. Resolve every blocker above without changing the candidate commit. A public-contract or runtime
    change creates a new candidate and restarts the evidence window.
-6. Tag the approved unchanged commit, publish both registries, verify their contents from fresh
+6. Before the first release under the Budstikke name, publish both npm packages once by hand and
+   configure trusted publishing for them. npm accepts trusted publishing only for packages that
+   already exist, so without this the tag would reach Maven Central and then fail on npm.
+7. Tag the approved unchanged commit, publish both registries, verify their contents from fresh
    consumers, and create the GitHub Release. Do not call the release complete after only one
    registry succeeds.
 

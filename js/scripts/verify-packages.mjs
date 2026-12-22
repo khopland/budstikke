@@ -37,7 +37,8 @@ try {
 
   const nodeConsumer = join(temporary, "node-consumer");
   await mkdir(nodeConsumer);
-  await writeFile(join(nodeConsumer, "package.json"), JSON.stringify({ type: "module", private: true }));
+  await writeFile(join(nodeConsumer, "package.json"),
+    JSON.stringify({ name: "budstikke-npm", version: "0.0.0", type: "module", private: true }));
   run("npm", ["install", "--ignore-scripts", ...tarballs], nodeConsumer);
   await writeFile(join(nodeConsumer, "index.mjs"), [
     'import { createLive } from "@khopland/budstikke";',
@@ -45,6 +46,8 @@ try {
     'if (typeof createLive !== "function" || typeof createLiveQueries !== "function") process.exit(1);',
   ].join("\n"));
   run("node", ["index.mjs"], nodeConsumer);
+  await writeFile(join(packDestination, "budstikke-npm.cdx.json"),
+    run("npm", ["sbom", "--sbom-format", "cyclonedx"], nodeConsumer));
 
   const viteConsumer = join(temporary, "vite-consumer");
   await mkdir(join(viteConsumer, "src"), { recursive: true });

@@ -1,7 +1,9 @@
 # Quickstart
 
 > Protocol v2 is unreleased. Until the next release, build from this repository (see
-> [Validate a checkout](#validate-a-checkout)); the published 0.2.0 packages speak protocol v1.
+> [Validate a checkout](#validate-a-checkout)); the published 0.2.0
+> packages, under the old name SSE Query Bridge, speak protocol v1. To upgrade from them, see
+> [the migration guide](migrating-from-sse-query-bridge.md).
 
 ## Backend
 

@@ -30,6 +30,10 @@ corepack pnpm exec playwright install chromium firefox webkit
 corepack pnpm test:browser
 ```
 
+The adapter's tests run on both the newest TanStack Query in the lockfile and the oldest supported
+one. To raise the oldest version, change the range in `js/pnpm-workspace.yaml` and the
+`query-core-oldest` alias in `js/packages/tanstack-query/package.json` together.
+
 Keep changes small and add the narrowest test that proves behavior. Java and TypeScript protocol
 tests must share `protocol/fixtures/v2.json`; do not create language-specific fixture copies.
 
