@@ -27,8 +27,11 @@ The stream is a long-lived `POST` that responds with `text/event-stream`:
 
 - disable response buffering and compression for it (the response sets `X-Accel-Buffering: no`);
 - set idle timeouts well above the heartbeat interval;
-- allow `POST` with a JSON body and preserve cookies; and
-- budget one long-lived connection per open tab. Prefer HTTP/2: when the page starts reading new
+- allow `POST` with a JSON body and preserve cookies;
+- serve the site over HTTP/2 or HTTP/3. Browsers allow about six HTTP/1.1 connections per origin,
+  shared by all tabs, so around six open tabs use them all and every other request to the origin
+  waits; and
+- budget one long-lived connection per open tab. When the page starts reading new
   tags, the client briefly holds two streams while it moves to a new one. Refetches that read the
   same tags reuse the open stream.
 
@@ -97,6 +100,13 @@ stale. Run it on your own hardware for numbers that mean something there.
 
 Responses that call `live.reads(...)` carry a token bound to the current user. Do not let a shared
 cache (CDN or proxy) store them: mark them `Cache-Control: private` or `no-store`.
+
+## Read replicas
+
+An invalidation goes out as soon as the write commits on the primary, and browsers refetch at once. A
+refetch that reads a replica which has not applied the write yet gets the old data, and nothing tells
+it to refetch again. Read live queries from the primary, or call `live.invalidate(...)` only once the
+replicas have the write.
 
 ## Restarts and shutdown
 

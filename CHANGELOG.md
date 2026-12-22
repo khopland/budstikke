@@ -4,6 +4,23 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Fixed
+
+- TanStack adapter: a write that arrived while a query's first response was still being read was lost,
+  and the query kept the old data. It now refetches as soon as that response is in.
+- The starter no longer fails to start in an application with several `Clock` beans.
+
+### Changed
+
+- The starter no longer adds a `Clock` bean or uses the application's. An application that injected the
+  starter's `Clock` must declare its own.
+- `@khopland/budstikke-tanstack` accepts compatible newer versions of `@khopland/budstikke` instead of
+  exactly its own version.
+
+### Documentation
+
+- The HTTP/1.1 connection limit, read replicas, and queries that make several requests.
+
 ## 0.4.0 - 2026-12-22
 
 Several nodes can now share invalidations through Postgres instead of Redis. Upgrading from 0.3.0
