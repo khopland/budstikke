@@ -27,14 +27,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @EnableConfigurationProperties(BudstikkeProperties.class)
 public class BudstikkeAutoConfiguration {
     private static final Logger LOG = LoggerFactory.getLogger(BudstikkeAutoConfiguration.class);
+    /** Not the application's Clock bean: there may be several, and a fixed one would break tokens. */
+    private static final Clock CLOCK = Clock.systemUTC();
 
     @Bean
     @ConditionalOnMissingBean(LiveBus.class)
     @ConditionalOnProperty(prefix = "budstikke", name = "provider", havingValue = "memory", matchIfMissing = true)
     InMemoryBus inMemoryLiveBus() { return new InMemoryBus(); }
-
-    @Bean @ConditionalOnMissingBean
-    Clock budstikkeClock() { return Clock.systemUTC(); }
 
     @Bean @ConditionalOnMissingBean
     BridgeMetrics bridgeMetrics(ObjectProvider<MeterRegistry> registry) { return new BridgeMetrics(registry.getIfAvailable()); }
@@ -43,9 +42,9 @@ public class BudstikkeAutoConfiguration {
     LiveSubjectResolver liveSubjectResolver() { return LiveSubjectResolver.principalName(); }
 
     @Bean(destroyMethod = "close") @ConditionalOnMissingBean
-    LiveHub liveHub(LiveBus bus, BudstikkeProperties properties, Clock clock) {
+    LiveHub liveHub(LiveBus bus, BudstikkeProperties properties) {
         return LiveHub.builder(bus, secret(properties, bus))
-            .clock(clock)
+            .clock(CLOCK)
             .tokenTtl(properties.getTokenTtl())
             .catchUpWindow(properties.getCatchUpWindow())
             .clockSkew(properties.getClockSkew())
@@ -57,8 +56,8 @@ public class BudstikkeAutoConfiguration {
     }
 
     @Bean @ConditionalOnMissingBean
-    Live live(LiveHub hub, LiveSubjectResolver subjects, Clock clock, BridgeMetrics metrics) {
-        return new Live(hub, subjects, clock, metrics);
+    Live live(LiveHub hub, LiveSubjectResolver subjects, BridgeMetrics metrics) {
+        return new Live(hub, subjects, CLOCK, metrics);
     }
 
     @Bean @ConditionalOnMissingBean
@@ -68,8 +67,8 @@ public class BudstikkeAutoConfiguration {
     }
 
     @Bean
-    FilterRegistrationBean<LiveRequestFilter> liveRequestFilter(Clock clock) {
-        var registration = new FilterRegistrationBean<>(new LiveRequestFilter(clock));
+    FilterRegistrationBean<LiveRequestFilter> liveRequestFilter() {
+        var registration = new FilterRegistrationBean<>(new LiveRequestFilter(CLOCK));
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return registration;
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.khopland.budstikke.LiveBus;
 import io.github.khopland.budstikke.LiveHub;
 import io.github.khopland.budstikke.Subscription;
+import java.time.Clock;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,13 @@ class BudstikkeAutoConfigurationTest {
     @Test void subjectsCanBeCustomized() {
         runner.withUserConfiguration(CustomSubject.class).run(context -> assertThat(context)
             .getBean(LiveSubjectResolver.class).isSameAs(context.getBean("tenantSubject")));
+    }
+
+    @Test void leavesClockBeansToTheApplication() {
+        runner.run(context -> assertThat(context).doesNotHaveBean(Clock.class));
+        runner.withBean("utc", Clock.class, Clock::systemUTC)
+            .withBean("local", Clock.class, Clock::systemDefaultZone)
+            .run(context -> assertThat(context).hasNotFailed().hasSingleBean(Live.class));
     }
 
     @Test void canBeDisabled() {
