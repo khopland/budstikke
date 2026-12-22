@@ -19,7 +19,7 @@ kubectl --context "$context" create namespace "$namespace"
 trap 'kubectl --context "$context" delete namespace "$namespace" --wait=false' EXIT
 trap 'exit 130' INT TERM
 k create configmap nginx --from-file=deploy/nginx.conf
-sed "s/__CAP__/$cap/" deploy/k8s.yaml | k apply -f -
+sed "s/__CAP__/$cap/; s/__HEAP__/${NODE_HEAP:-384m}/" deploy/k8s.yaml | k apply -f -
 k wait pod/node-1 pod/node-2 pod/client --for=jsonpath='{.status.phase}'=Running --timeout=5m
 k wait pod/redis --for=condition=Ready --timeout=2m
 copy node-1 app.jar < "$jar"
@@ -29,4 +29,9 @@ printf '%s' "$*" | copy client args
 copy client app.jar < "$jar"
 k logs -f client
 k wait pod/client --for=jsonpath='{.status.containerStatuses[0].state.terminated}' --timeout=10m >/dev/null
-exit "$(k get pod client -o jsonpath='{.status.containerStatuses[0].state.terminated.exitCode}')"
+code=$(k get pod client -o jsonpath='{.status.containerStatuses[0].state.terminated.exitCode}')
+if [ "$code" != 0 ]; then
+  k get pods
+  for pod in node-1 node-2 proxy; do echo "--- $pod"; k logs "$pod" --tail=20; done
+fi
+exit "$code"

@@ -47,7 +47,7 @@ spec:
   containers:
     - name: java
       image: eclipse-temurin:21-jre
-      command: [sh, -c, "until [ -f /app/app.jar ]; do sleep 1; done; exec java -Xmx384m -jar /app/app.jar"]
+      command: [sh, -c, "until [ -f /app/app.jar ]; do sleep 1; done; exec java -Xmx__HEAP__ -XX:+ExitOnOutOfMemoryError -jar /app/app.jar"]
       env:
         - { name: PROVIDER, value: redis }
         - { name: SPRING_DATA_REDIS_HOST, value: redis }
@@ -55,7 +55,7 @@ spec:
       volumeMounts: [{ name: app, mountPath: /app }]
       securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
       readinessProbe: { tcpSocket: { port: 8080 }, periodSeconds: 2, failureThreshold: 60 }
-      resources: { requests: { cpu: 50m, memory: 512Mi }, limits: { cpu: "1", memory: 1Gi } }
+      resources: { requests: { cpu: 50m, memory: 512Mi }, limits: { cpu: "1", memory: 1536Mi } }
 ---
 apiVersion: v1
 kind: Pod
@@ -68,7 +68,7 @@ spec:
   containers:
     - name: java
       image: eclipse-temurin:21-jre
-      command: [sh, -c, "until [ -f /app/app.jar ]; do sleep 1; done; exec java -Xmx384m -jar /app/app.jar"]
+      command: [sh, -c, "until [ -f /app/app.jar ]; do sleep 1; done; exec java -Xmx__HEAP__ -XX:+ExitOnOutOfMemoryError -jar /app/app.jar"]
       env:
         - { name: PROVIDER, value: redis }
         - { name: SPRING_DATA_REDIS_HOST, value: redis }
@@ -76,7 +76,7 @@ spec:
       volumeMounts: [{ name: app, mountPath: /app }]
       securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
       readinessProbe: { tcpSocket: { port: 8080 }, periodSeconds: 2, failureThreshold: 60 }
-      resources: { requests: { cpu: 50m, memory: 512Mi }, limits: { cpu: "1", memory: 1Gi } }
+      resources: { requests: { cpu: 50m, memory: 512Mi }, limits: { cpu: "1", memory: 1536Mi } }
 ---
 apiVersion: v1
 kind: Pod

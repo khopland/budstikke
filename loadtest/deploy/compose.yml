@@ -5,7 +5,7 @@ x-java: &java
   ulimits: { nofile: 65536 }
 x-node: &node
   <<: *java
-  command: sh -c 'exec java -Xmx384m -jar /app/budstikke-loadtest-*-app.jar'
+  command: sh -c 'exec java -Xmx${NODE_HEAP:-384m} -XX:+ExitOnOutOfMemoryError -jar /app/budstikke-loadtest-*-app.jar'
   environment:
     PROVIDER: redis
     SPRING_DATA_REDIS_HOST: redis
