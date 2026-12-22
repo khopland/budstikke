@@ -32,7 +32,8 @@ jobs:
         run: |
           VERSION="$(./mvnw -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)"
           ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml versions:set -DnewVersion="${VERSION%-SNAPSHOT}-SNAPSHOT" -DgenerateBackupPoms=false
-      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml clean deploy
+      # CI compares the API on the same commit.
+      - run: ./mvnw --batch-mode --no-transfer-progress -f java/pom.xml clean deploy -Djapicmp.skip=true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
